@@ -4,7 +4,7 @@
    semântico do termo e devolve { resultados:[{id,score}], sugestoes, interpretacao }. */
 const { COD, carregarQuestoes, erro, resp, respErro, proteger, limpar, gemini } = require('./lib/common');
 
-const MODELO = process.env.GEMINI_MODEL_SEARCH || 'gemini-2.5-flash-lite';
+const MODELO = process.env.GEMINI_MODEL_SEARCH || 'gemini-3.5-flash-lite';
 const MIN_SCORE = 50;
 const cache = new Map(); // termo normalizado -> { t, dado } (por instância)
 let indice = null;

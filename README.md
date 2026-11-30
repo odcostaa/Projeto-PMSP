@@ -28,8 +28,8 @@ As duas funcionalidades novas chamam o Gemini **por Netlify Functions**; a chave
 | Variável | Obrigatória | Descrição |
 |---|---|---|
 | `GEMINI_API_KEY` | sim | Chave do Google AI Studio (`AIza…`) ou do Vertex AI Express (`AQ.…`); o formato é detectado sozinho |
-| `GEMINI_MODEL_SEARCH` | não | Padrão `gemini-2.5-flash-lite` |
-| `GEMINI_MODEL_GENERATE` | não | Padrão `gemini-2.5-flash` |
+| `GEMINI_MODEL_SEARCH` | não | Padrão `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL_GENERATE` | não | Padrão `gemini-3.5-flash` |
 | `RATE_SEARCH_PER_MIN` / `RATE_GENERATE_PER_MIN` | não | Limite por IP/minuto (padrão 15 e 40; vale por instância da function) |
 | `ALLOWED_ORIGINS` | não | Origens extras permitidas (lista separada por vírgula) |
 

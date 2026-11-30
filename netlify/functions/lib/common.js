@@ -75,6 +75,7 @@ async function gemini({ model, sistema, usuario, schema, temperatura, maxTokens,
   if (!key) throw erro('sem_chave', 503, 'IA não configurada no servidor (GEMINI_API_KEY).');
   const gc = { responseMimeType: 'application/json', responseSchema: schema, temperature: temperatura, maxOutputTokens: maxTokens };
   if (/^gemini-2\.5-flash/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
+  else if (/^gemini-3/.test(model)) gc.thinkingConfig = { thinkingLevel: 'minimal' };
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
   const corpo = JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: usuario }] }], generationConfig: gc });
   // Chaves "AIza" são do AI Studio. Chaves "AQ." podem ser do AI Studio (formato novo) ou do Vertex Express: testa os dois.
