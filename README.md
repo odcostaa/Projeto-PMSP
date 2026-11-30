@@ -16,3 +16,25 @@ Fora do Claude, respostas, tesouras, anotações e histórico do chat ficam no `
 
 ## Atualizar o banco de questões
 `bash scripts/run_all.sh` (precisa dos PDFs em `provas_zip/`, que não vão para o git).
+
+## IA no servidor (busca semântica e Simulados)
+As duas funcionalidades novas chamam o Gemini **por Netlify Functions**; a chave nunca vai para o navegador.
+- `netlify/functions/semantic-search.js`: monta um índice compacto (id | matéria | resumo) do `questoes.json` e pede ao Gemini o reranking semântico do termo.
+- `netlify/functions/generate-simulado.js`: gera questões inéditas no padrão VUNESP com exemplos reais da mesma matéria (few-shot) e saída JSON estruturada. Gera 1 a 3 questões por chamada; o front faz o lote.
+- `site/js/`: `aiService.js` (chamadas), `useSemanticSearch.js` e `useSimulado.js` (estado), `searchUI.js` e `simuladoUI.js` (telas). `site/css/ai.css` usa as variáveis de tema existentes.
+- Sem a API (ou fora da Netlify) o app segue funcionando: a busca cai para palavras-chave e o simulado usa só questões reais.
+
+### Variáveis de ambiente (Netlify → Site configuration → Environment variables)
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `GEMINI_API_KEY` | sim | Chave do Google AI Studio (aistudio.google.com/apikey) |
+| `GEMINI_MODEL_SEARCH` | não | Padrão `gemini-2.5-flash-lite` |
+| `GEMINI_MODEL_GENERATE` | não | Padrão `gemini-2.5-flash` |
+| `RATE_SEARCH_PER_MIN` / `RATE_GENERATE_PER_MIN` | não | Limite por IP/minuto (padrão 15 e 40; vale por instância da function) |
+| `ALLOWED_ORIGINS` | não | Origens extras permitidas (lista separada por vírgula) |
+
+Depois de salvar a variável, faça um novo deploy. As functions têm timeout de 10 s no plano padrão da Netlify; por isso a geração é feita em lotes pequenos.
+
+### Notas
+- A nota de corte do diagnóstico é uma referência (`NOTA_CORTE_PCT = 50` em `site/js/useSimulado.js`); ajuste conforme o edital vigente.
+- A distribuição do simulado oficial está em `OFICIAL` no mesmo arquivo.
