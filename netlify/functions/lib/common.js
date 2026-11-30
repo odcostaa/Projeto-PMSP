@@ -76,14 +76,19 @@ async function gemini({ model, sistema, usuario, schema, temperatura, maxTokens,
   if (/^gemini-2\.5-flash/.test(model)) gc.thinkingConfig = { thinkingBudget: 0 };
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    // Chaves "AQ." são do Vertex AI (modo Express); chaves "AIza" são do Google AI Studio.
+    const vertex = key.startsWith('AQ.');
+    const url = vertex
+      ? 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent?key=' + encodeURIComponent(key)
+      : 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+    const r = await fetch(url, {
       method: 'POST', signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      headers: vertex ? { 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: sistema }] }, contents: [{ role: 'user', parts: [{ text: usuario }] }], generationConfig: gc })
     });
     if (!r.ok) {
       console.error('[gemini]', r.status, (await r.text()).slice(0, 300));
-      throw erro(r.status === 429 ? 'ia_cota' : 'ia_indisponivel', r.status === 429 ? 429 : 502, r.status === 429 ? 'Cota da IA esgotada. Tente em instantes.' : 'Serviço de IA indisponível.');
+      throw erro(r.status === 429 ? 'ia_cota' : 'ia_indisponivel', r.status === 429 ? 429 : 502, r.status === 429 ? 'Cota da IA esgotada. Tente em instantes.' : 'Serviço de IA indisponível (HTTP ' + r.status + ').');
     }
     const d = await r.json(); const c = d.candidates && d.candidates[0];
     if (!c || !c.content || !c.content.parts) throw erro('ia_vazia', 502, 'A IA não retornou conteúdo.');
