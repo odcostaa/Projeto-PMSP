@@ -4,7 +4,7 @@
    Cada chamada gera poucas questões para caber no timeout das functions (o cliente faz o lote). */
 const { COD, carregarQuestoes, erro, resp, respErro, proteger, limpar, gemini } = require('./lib/common');
 
-const MODELO = process.env.GEMINI_MODEL_GENERATE || 'gemini-2.5-flash';
+const MODELO = process.env.GEMINI_MODEL_GENERATE || 'gemini-3.5-flash';
 const LETRAS = ['A', 'B', 'C', 'D', 'E'];
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const sorteio = (arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
