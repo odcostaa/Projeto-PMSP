@@ -61,3 +61,9 @@
 .sim-spark { width: 120px; height: 36px; }
 
 .sim-f label.chk { display: flex; gap: 8px; align-items: center; }
+
+.sim-selo { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: 1px; }
+.sim-selo.real { background: var(--ok-soft); color: var(--ok); }
+.sim-selo.ia { background: var(--warn-soft); color: var(--warn-ink); }
+.sim-nb.ia::after { content: "IA"; display: block; font-size: 8px; line-height: 1; margin-top: -2px; color: var(--warn-ink); }
+.sim-leg i.ia { background: var(--warn-soft); border-color: #e0a100; }

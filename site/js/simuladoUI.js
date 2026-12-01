@@ -8,6 +8,10 @@
 
   function fmt(ms) { var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' : '') + String(m).padStart(h ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0'); }
   function dur(ms) { var m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; }
+  function selo(q) {
+    return q.gerada_ia ? '<span class="sim-selo ia" title="Questão inédita gerada por IA no padrão VUNESP">Inédita · gerada por IA</span>'
+      : '<span class="sim-selo real" title="' + esc(q.prova || '') + '">Prova real · ' + esc((q.orgao || '') + ' ' + (q.ano || '')) + ' · ' + esc(q.codigo || q.id) + '</span>';
+  }
   function para(t) { return String(t || '').split(/\n+/).filter(Boolean).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join(''); }
 
   /* ---------- config ---------- */
@@ -69,12 +73,12 @@
     var r = st.run, i = r.atual, q = r.questoes[i], n = r.questoes.length;
     var resp = r.resp.filter(Boolean).length;
     var nav = r.questoes.map(function (_, k) {
-      var c = 'sim-nb' + (k === i ? ' cur' : '') + (r.resp[k] ? ' ans' : '') + (r.marc[k] ? ' rev' : '');
+      var c = 'sim-nb' + (r.questoes[k].gerada_ia ? ' ia' : '') + (k === i ? ' cur' : '') + (r.resp[k] ? ' ans' : '') + (r.marc[k] ? ' rev' : '');
       return '<button class="' + c + '" data-i="' + k + '" aria-label="Questão ' + (k + 1) + (r.resp[k] ? ', respondida' : ', não respondida') + (r.marc[k] ? ', marcada para revisão' : '') + '">' + (k + 1) + '</button>';
     }).join('');
     root.innerHTML =
       (st.avisos.length && !i ? '<div class="box sim-aviso">' + st.avisos.map(esc).join('<br>') + '</div>' : '') +
-      '<div class="sim-top box"><div><b>Questão ' + (i + 1) + ' de ' + n + '</b> <span class="muted">· ' + esc(q.materia) + (q.gerada_ia ? ' · inédita' : '') + '</span></div>' +
+      '<div class="sim-top box"><div><b>Questão ' + (i + 1) + ' de ' + n + '</b> <span class="muted">· ' + esc(q.materia) + '</span> ' + selo(q) + '</div>' +
       '<div class="sim-tm"><span id="sim-t" class="sim-clock" aria-live="off"></span>' +
       '<button class="btn sec" data-a="tempo" aria-label="Mostrar ou ocultar cronômetro">' + (r.ocultarTempo ? 'Mostrar' : 'Ocultar') + ' tempo</button>' +
       '<button class="btn sec" data-a="' + (r.pausado ? 'retomar' : 'pausar') + '">' + (r.pausado ? 'Retomar' : 'Pausar') + '</button></div></div>' +
@@ -86,7 +90,7 @@
           '<button class="btn sec" data-a="marcar" aria-pressed="' + r.marc[i] + '">' + (r.marc[i] ? '★ Marcada para revisão' : '☆ Marcar para revisão') + '</button>' +
           '<button class="linkbtn" data-a="limparresp"' + (r.resp[i] ? '' : ' disabled') + '>Limpar resposta</button></div>') +
       '</div><aside class="box sim-nav"><b>Cartão de respostas</b><div class="sim-nbs">' + nav + '</div>' +
-      '<p class="sim-leg"><i class="ans"></i> respondida <i class="rev"></i> revisão <i></i> em branco</p><p class="muted">' + resp + ' de ' + n + ' respondidas</p>' +
+      '<p class="sim-leg"><i class="ans"></i> respondida <i class="rev"></i> revisão <i></i> em branco <i class="ia"></i> inédita (IA)</p><p class="muted">' + resp + ' de ' + n + ' respondidas</p>' +
       '<button class="btn" data-a="finalizar">Finalizar simulado</button></aside></div>';
     tick();
   }
@@ -102,19 +106,22 @@
       var x = res.porMateria[m], p = Math.round(x.acertos / x.total * 100);
       return '<tr><td>' + esc(m) + '</td><td>' + x.acertos + '/' + x.total + '</td><td><div class="barra sim-bar"><i style="width:' + p + '%;' + (p < corte ? 'background:var(--bad)' : '') + '"></i><u style="left:' + corte + '%"></u></div></td><td>' + p + '%</td></tr>';
     }).join('');
+    var ori = { real: [0, 0], ia: [0, 0] };
+    qs.forEach(function (q, i) { var o = ori[q.gerada_ia ? 'ia' : 'real']; o[1]++; if (r.resp[i] === q.gabarito) o[0]++; });
+    var porOri = (ori.real[1] ? 'Provas reais: <b>' + ori.real[0] + '/' + ori.real[1] + '</b>' : '') + (ori.real[1] && ori.ia[1] ? ' · ' : '') + (ori.ia[1] ? 'Inéditas (IA): <b>' + ori.ia[0] + '/' + ori.ia[1] + '</b>' : '');
     var itens = qs.map(function (q, i) { return { q: q, i: i, st: !r.resp[i] ? 'branco' : r.resp[i] === q.gabarito ? 'certa' : 'errada' }; })
       .filter(function (x) { return filtroRev === 'todas' || (filtroRev === 'erradas' && x.st === 'errada') || (filtroRev === 'brancas' && x.st === 'branco') || (filtroRev === 'certas' && x.st === 'certa'); });
     root.innerHTML =
       '<div class="box sim-score ' + (res.pct >= corte ? 'ok' : 'bad') + '"><div class="sim-big">' + res.acertos + '<small>/' + res.total + '</small></div>' +
       '<div><b>' + res.pct + '% de acerto</b> · ' + res.erros + ' erradas · ' + res.brancos + ' em branco · tempo ' + dur(res.tempoMs) + '<br>' +
-      '<span>' + (res.pct >= corte ? 'Acima' : 'Abaixo') + ' da referência de ' + corte + '% (ajustável no código; confira a nota de corte do edital vigente).</span></div></div>' +
+      '<span>' + porOri + '</span><br><span>' + (res.pct >= corte ? 'Acima' : 'Abaixo') + ' da referência de ' + corte + '% (ajustável no código; confira a nota de corte do edital vigente).</span></div></div>' +
       '<div class="box"><b>Desempenho por disciplina</b><table class="sim-tab"><thead><tr><th>Disciplina</th><th>Acertos</th><th>Referência ' + corte + '%</th><th>%</th></tr></thead><tbody>' + mats + '</tbody></table>' +
       '<div class="acoes">' + (res.errIdx.length ? '<button class="btn" data-a="refazer">Refazer as ' + res.errIdx.length + ' que errei</button>' : '') +
       '<button class="btn sec" data-a="voltar">' + (st.doHistorico ? 'Voltar' : 'Novo simulado') + '</button></div></div>' +
       '<div class="box"><div class="chips"><span class="lbl">Revisão:</span>' + [['todas', 'Todas'], ['erradas', 'Erradas'], ['brancas', 'Em branco'], ['certas', 'Certas']].map(function (f) { return '<button class="chip" data-f="' + f[0] + '" aria-pressed="' + (filtroRev === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
       (itens.length ? itens.map(function (x) {
         var q = x.q;
-        return '<article class="box sim-rev ' + x.st + '"><div class="qh"><span class="qn">' + (x.i + 1) + '</span><span>' + esc(q.materia) + '</span>' + (q.gerada_ia ? '<span class="ex">Inédita (IA)</span>' : '<span class="cod">' + esc(q.codigo || q.id) + '</span>') + '</div>' +
+        return '<article class="box sim-rev ' + x.st + '"><div class="qh"><span class="qn">' + (x.i + 1) + '</span><span>' + esc(q.materia) + '</span>' + selo(q) + '</div>' +
           corpoQ(q) + altsHtml(q, r.resp[x.i], true) +
           '<p class="sim-gab"><b>Sua resposta:</b> ' + (r.resp[x.i] || 'em branco') + ' · <b>Gabarito:</b> ' + esc(q.gabarito) + '</p>' +
           (q.comentario ? '<div class="sim-com"><b>Gabarito comentado</b>' + para(q.comentario) + '</div>' : '<p class="muted">Explicação passo a passo: abra esta questão na aba Questões (código ' + esc(q.codigo || q.id) + ').</p>') + '</article>';
