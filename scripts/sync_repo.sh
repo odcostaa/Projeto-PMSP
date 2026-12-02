@@ -2,6 +2,9 @@
 # uso: bash scripts/sync_repo.sh "mensagem do commit"
 set -e
 R=/home/claude/projeto-pmsp
+# o repo é a fonte da verdade (há commits de outras sessões): traz tudo antes de copiar
+git -C $R pull -q --ff-only origin main 2>/dev/null || true
+for x in index.html css js; do [ -e $R/site/$x ] && cp -a $R/site/$x /home/claude/site/; done
 rm -rf $R/site $R/scripts; cp -a /home/claude/site $R/site
 cp -a /home/claude/scripts $R/scripts; rm -rf $R/scripts/__pycache__ $R/scripts/srv.py
 cd $R
