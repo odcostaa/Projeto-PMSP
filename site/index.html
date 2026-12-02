@@ -486,7 +486,7 @@
       if (k === 'mar') return gravar(id, { marcada: !((S.resp.get(id) || {}).marcada) });
       S.painel.set(id, S.painel.get(id) === k ? null : k); renderLista();
       var rr = S.resp.get(id) || {};
-      if (k === 'com' && S.painel.get(id) === 'com' && G.key && !G.bloq && !rr.ia && (rr.ultima || (S.questoes.find(function (x) { return x.id === id; }) || {}).anulada) && !G.estado.get(id)) gerarIA(id);
+      if (k === 'com' && S.painel.get(id) === 'com' && (G.key || G.srv) && !G.bloq && !rr.ia && (rr.ultima || (S.questoes.find(function (x) { return x.id === id; }) || {}).anulada) && !G.estado.get(id)) gerarIA(id);
       return;
     }
     if ((el = e.target.closest('[data-salvar]'))) {
@@ -602,8 +602,24 @@
     for (var i = 0; i < c.urls.length; i++) { try { parts.push({ inline_data: { mime_type: 'image/png', data: await imgB64(c.urls[i]) } }); } catch (e) {} }
     return parts;
   }
+  /* IA do site: o servidor guarda a chave no banco (Netlify Blobs) e atende qualquer aparelho, sem cadastro do usuário. */
+  async function viaServidor(payload, nome) {
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 25000), rs, d = null;
+    try { rs = await fetch('/.netlify/functions/' + (nome || 'gemini-proxy'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctl.signal }); }
+    catch (e) { var er = new Error(e && e.name === 'AbortError' ? 'A IA demorou demais.' : 'Failed to fetch'); er.rede = !(e && e.name === 'AbortError'); throw er; }
+    finally { clearTimeout(tm); }
+    try { d = await rs.json(); } catch (e) {}
+    if (!rs.ok || !d) { var e2 = new Error((d && d.erro && d.erro.message) || (rs.status === 404 ? 'Servidor de IA indisponível neste endereço.' : 'HTTP ' + rs.status)); e2.code = d && d.erro && d.erro.code; e2.rede = rs.status === 404; throw e2; }
+    return d;
+  }
+  async function statusIA() {
+    try { var rs = await fetch('/.netlify/functions/config-ia'); var d = await rs.json(); G.srv = !!d.ativa; G.srvInfo = d; }
+    catch (e) { G.srv = false; G.srvInfo = null; }
+    if (S.aba === 'c') renderCfg();
+  }
   var GL = 'https://generativelanguage.googleapis.com/v1beta/models/';
   async function chamarGemini(contents) {
+    if (!G.key) { var d0 = await viaServidor({ tier: G.exata ? 'flash' : 'lite', think: G.exata ? 'low' : 'min', contents: contents, maxTokens: G.exata ? 2500 : 900, temperatura: 0.2 }); return { t: d0.texto, modelo: d0.modelo }; }
     var base = await listaModelos(), modelos = base.slice();
     if (G.exata) modelos = base.filter(function (x) { return !/lite/.test(x); }).concat(base.filter(function (x) { return /lite/.test(x); }));
     else if (G.model && base.indexOf(G.model) >= 0) modelos = [G.model].concat(base.filter(function (x) { return x !== G.model; }));
@@ -632,6 +648,34 @@
     if (rede === tent) { var e2 = new Error('Failed to fetch'); e2.rede = true; throw e2; }
     throw ultimo;
   }
+  /* IA para os módulos de busca/simulado (JSON estruturado). Chave pessoal -> direto no Google; sem ela -> proxy do site (chave no banco). */
+  async function geminiJSON(o) {
+    if (!G.key) {
+      if (!G.srv) { var e0 = new Error('IA não configurada.'); e0.code = 'sem_chave'; throw e0; }
+      var d1 = await viaServidor({ tier: o.tier, think: o.think, sistema: o.sistema, usuario: o.usuario, schema: o.schema, temperatura: o.temperatura, maxTokens: o.maxTokens });
+      return d1.json;
+    }
+    var base = await listaModelos(), lite = base.filter(function (x) { return /lite/.test(x); }), flash = base.filter(function (x) { return !/lite/.test(x); });
+    var ordem = o.tier === 'lite' ? lite.concat(flash) : flash.concat(lite), ultimo = null;
+    for (var i = 0; i < ordem.length; i++) {
+      var m = ordem[i], gc = { temperature: o.temperatura == null ? 0.3 : o.temperatura, maxOutputTokens: o.maxTokens || 2048, responseMimeType: 'application/json', responseSchema: o.schema };
+      if (/^gemini-2\.5-flash/.test(m)) gc.thinkingConfig = { thinkingBudget: o.think === 'low' ? 512 : 0 };
+      else if (/^gemini-3/.test(m)) gc.thinkingConfig = { thinkingLevel: o.think === 'low' ? 'low' : 'minimal' };
+      try {
+        var rs = await comTimeout(GL + m + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': G.key }, body: JSON.stringify({ systemInstruction: { parts: [{ text: o.sistema }] }, contents: [{ role: 'user', parts: [{ text: o.usuario }] }], generationConfig: gc }) }, 60000);
+        var js = null; try { js = await rs.json(); } catch (x) {}
+        if (rs.ok) {
+          var c = js && js.candidates && js.candidates[0], t = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
+          try { return JSON.parse(t); } catch (x) { ultimo = new Error('Resposta da IA inválida.'); continue; }
+        }
+        ultimo = new Error((js && js.error && js.error.message) || ('HTTP ' + rs.status));
+        if (rs.status === 401 || rs.status === 403 || rs.status === 429) break;
+      } catch (e) { ultimo = e && e.name === 'AbortError' ? new Error('A IA demorou demais.') : e; }
+    }
+    throw ultimo || new Error('IA indisponível.');
+  }
+  B.geminiJSON = geminiJSON; B.temChave = function () { return !!(G.key || G.srv); }; B.modoServidor = function () { return !G.key; };
+
   async function viaClaude(q, r, ch, pergunta) {
     var sm = window.claude && await window.claude.use('sample');
     if (!sm) throw new Error('indisponível');
@@ -668,7 +712,7 @@
     }
   }
   async function gerarIA(qid, manual) {
-    var q = S.questoes.find(function (x) { return x.id === qid; }); if (!q || !G.key) return;
+    var q = S.questoes.find(function (x) { return x.id === qid; }); if (!q || !(G.key || G.srv)) return;
     G.estado.set(qid, 'carregando'); renderLista();
     try {
       var r = await pedirIA(q, S.resp.get(qid) || {}, [], false, manual);
@@ -691,6 +735,12 @@
   }
   async function diagnostico() {
     if (G.diagBusy) return; G.diagBusy = true; G.diag = 'Executando testes…'; renderCfg();
+    if (!G.key) {
+      var t0 = Date.now();
+      try { var dd = await viaServidor({ tier: 'lite', usuario: 'Responda apenas: ok', maxTokens: 20 }); G.diag = 'IA do site funcionando.\nModelo: ' + dd.modelo + ' | tempo: ' + (Date.now() - t0) + ' ms'; }
+      catch (ee) { G.diag = 'IA do site indisponível: ' + ee.message + '\nSe ainda não há chave, cadastre em Administrador (abaixo).'; }
+      G.diagBusy = false; await statusIA(); return renderCfg();
+    }
     var L = [], mk = function (s) { L.push(s); };
     mk('RELATÓRIO DE DIAGNÓSTICO — conexão com o Gemini');
     mk('Data: ' + new Date().toISOString());
@@ -730,18 +780,39 @@
     var el;
     if (e.target.closest('[data-savekey]')) { var nk = ($('cfg-key').value || '').trim(); G.key = nk; G.model = null; G.lista = null; G.bloq = false; try { localStorage.setItem('pmsp-gemini-key', nk); } catch (x) {} G.diag = nk ? 'Chave salva neste navegador.' : 'Chave removida.'; return renderCfg(); }
     if (e.target.closest('[data-diag]')) { var kv = ($('cfg-key').value || '').trim(); if (kv !== G.key) { G.key = kv; G.model = null; G.lista = null; try { localStorage.setItem('pmsp-gemini-key', kv); } catch (x) {} } return diagnostico(); }
+    if ((el = e.target.closest('[data-adm]'))) return admin(el.dataset.adm);
     if (e.target.closest('[data-eye]')) { var i = $('cfg-key'); i.type = i.type === 'password' ? 'text' : 'password'; e.target.closest('[data-eye]').setAttribute('aria-pressed', String(i.type === 'text')); return; }
     if ((el = e.target.closest('[data-tema]'))) { aplicaTema(el.dataset.tema); return renderCfg(); }
   });
   function temaAtual() { try { return localStorage.getItem('pmsp-tema') || 'auto'; } catch (e) { return 'auto'; } }
+  async function admin(acao) {
+    var senha = ($('cfg-adm-senha') || {}).value || '', k = ($('cfg-adm-key') || {}).value || '';
+    G.admSenha = senha; G.admBusy = true; G.admMsg = acao === 'testar' ? 'Testando…' : 'Salvando…'; renderCfg();
+    try {
+      var d = await viaServidor({ senha: senha, acao: acao, chave: k }, 'config-ia');
+      G.admMsg = acao === 'salvar' ? 'Chave salva no banco do site (' + d.final + '). Já vale para todos os aparelhos.' : acao === 'remover' ? 'Chave removida do banco.' : 'IA funcionando: modelo ' + d.modelo + ', ' + d.ms + ' ms.';
+    } catch (e) { G.admMsg = 'Erro: ' + e.message; }
+    G.admBusy = false; await statusIA(); renderCfg();
+  }
   function renderCfg() {
     var c = $('cfg'); if (!c) return;
+    var inf = G.srvInfo, st = inf && inf.ativa ? '<b style="color:var(--ok,#1a7f37)">ativa</b> — chave ' + esc(inf.final) + ' guardada no ' + (inf.fonte === 'banco' ? 'banco do site' : 'ambiente do servidor') + '. Vale para todos os aparelhos, sem cadastro do usuário.' : (inf ? '<b>não configurada</b>. Cadastre a chave abaixo (administrador).' : 'indisponível neste endereço (fora do Netlify).');
+    var inp = 'padding:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;flex:1;min-width:200px';
     c.innerHTML = '<b>Configurações</b><h3 style="margin:14px 0 6px;font-size:15px">API — Gemini</h3>' +
-      '<p class="muted" style="margin:0 0 8px">A explicação passo a passo e o chat usam o Gemini. A chave fica salva só neste navegador (formato <code>AIza…</code>, gerada em aistudio.google.com/apikey).</p>' +
-      '<div class="acoes" style="margin:0"><span style="flex:1;min-width:220px;display:flex;position:relative"><input id="cfg-key" type="password" autocomplete="off" spellcheck="false" placeholder="Cole a chave do Gemini" value="' + esc(G.key || '') + '" style="flex:1;padding:8px 40px 8px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px"><button type="button" data-eye="1" aria-label="Mostrar ou ocultar a chave" aria-pressed="false" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:18px;padding:4px;color:var(--ink)">&#128065;</button></span>' +
-      '<button class="btn" data-savekey="1">Salvar</button><button class="btn sec" data-diag="1"' + (G.diagBusy ? ' disabled' : '') + '>Testar conexão</button></div>' +
-      '<p class="muted" style="margin:8px 0 0">Modelo em uso: ' + esc(G.model || 'será escolhido automaticamente') + '</p>' +
+      '<p style="margin:0 0 8px">IA do site: ' + st + '</p>' +
+      '<div class="acoes" style="margin:0"><button class="btn sec" data-diag="1"' + (G.diagBusy ? ' disabled' : '') + '>Testar conexão</button></div>' +
       (G.diag ? '<pre class="rel">' + esc(G.diag) + '</pre>' : '') +
+      '<details style="margin:14px 0 0"' + (G.admMsg || (inf && !inf.ativa) ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">Administrador — cadastrar ou trocar a chave do site</summary>' +
+      '<p class="muted" style="margin:8px 0">A chave fica no banco do site (Netlify Blobs) e nunca é enviada aos navegadores. Troque aqui quando quiser, sem novo deploy. A senha é a variável <code>ADMIN_PASSWORD</code> da Netlify.</p>' +
+      '<div class="acoes" style="margin:0"><input id="cfg-adm-senha" type="password" autocomplete="off" placeholder="Senha de administrador" value="' + esc(G.admSenha || '') + '" style="' + inp + '">' +
+      '<input id="cfg-adm-key" type="password" autocomplete="off" spellcheck="false" placeholder="Nova chave do Gemini (AIza… ou AQ.…)" style="' + inp + '"></div>' +
+      '<div class="acoes"><button class="btn" data-adm="salvar"' + (G.admBusy ? ' disabled' : '') + '>Salvar no banco</button><button class="btn sec" data-adm="testar"' + (G.admBusy ? ' disabled' : '') + '>Testar</button><button class="btn sec" data-adm="remover"' + (G.admBusy ? ' disabled' : '') + '>Remover chave</button></div>' +
+      (G.admMsg ? '<p class="muted" role="status" style="margin:4px 0 0">' + esc(G.admMsg) + '</p>' : '') + '</details>' +
+      '<details style="margin:12px 0 0"' + (G.key ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">Chave pessoal neste navegador (opcional)</summary>' +
+      '<p class="muted" style="margin:8px 0">Só para quem quiser usar a própria chave: ela tem prioridade sobre a do site, apenas neste navegador.</p>' +
+      '<div class="acoes" style="margin:0"><span style="flex:1;min-width:220px;display:flex;position:relative"><input id="cfg-key" type="password" autocomplete="off" spellcheck="false" placeholder="Chave pessoal do Gemini" value="' + esc(G.key || '') + '" style="flex:1;padding:8px 40px 8px 8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px"><button type="button" data-eye="1" aria-label="Mostrar ou ocultar a chave" aria-pressed="false" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:18px;padding:4px;color:var(--ink)">&#128065;</button></span>' +
+      '<button class="btn" data-savekey="1">Salvar</button></div>' +
+      '<p class="muted" style="margin:8px 0 0">Modelo em uso: ' + esc(G.model || 'escolhido automaticamente') + '</p></details>' +
       '<h3 style="margin:22px 0 6px;font-size:15px">Aparência</h3><div class="acoes" style="margin:0" role="radiogroup" aria-label="Tema">' +
       [['light', 'Claro'], ['dark', 'Escuro'], ['auto', 'Automático (sistema)']].map(function (t) { return '<button class="btn ' + (temaAtual() === t[0] ? '' : 'sec') + '" role="radio" aria-checked="' + (temaAtual() === t[0]) + '" data-tema="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
   }
@@ -921,10 +992,12 @@
       }, function () {});
     }
   }
+  statusIA();
   iniciar();
 })();
 </script>
 <script src="js/aiService.js"></script>
+<script src="js/aiClient.js"></script>
 <script src="js/useSemanticSearch.js"></script>
 <script src="js/useSimulado.js"></script>
 <script src="js/searchUI.js"></script>

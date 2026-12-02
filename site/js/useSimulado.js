@@ -67,33 +67,38 @@
 
       st.gerando.total = tarefas.reduce(function (s, t) { return s + t.q; }, 0);
       if (st.gerando.total) { st.gerando.msg = 'Gerando questões inéditas no padrão VUNESP…'; notify(); }
-      var falhas = 0, fila = tarefas.slice();
-      async function worker() {
-        while (fila.length && meu === token) {
-          var t = fila.shift();
-          try {
-            var r = await opt.ai.gerarQuestoes(t.g.mat, t.q, cfg.tema);
-            (r.questoes || []).forEach(function (q) { t.g.ia.push(q); });
-            if ((r.questoes || []).length < t.q) falhas += t.q - r.questoes.length;
-          } catch (e) { falhas += t.q; }
-          st.gerando.feitas += t.q; notify('progresso');
+      var ultimoErro = '';
+      async function rodar(fila) {
+        async function worker() {
+          while (fila.length && meu === token) {
+            var t = fila.shift();
+            try {
+              var r = await opt.ai.gerarQuestoes(t.g.mat, t.q, cfg.tema);
+              (r.questoes || []).forEach(function (q) { if (t.g.ia.length < t.g.nIA) t.g.ia.push(q); });
+            } catch (e) { ultimoErro = (e && e.message) || 'falha desconhecida'; }
+            st.gerando.feitas = Math.min(st.gerando.total, st.gerando.feitas + t.q); notify('progresso');
+          }
         }
+        await Promise.all([worker(), worker(), worker(), worker()]);
       }
-      await Promise.all([worker(), worker(), worker(), worker()]);
+      await rodar(tarefas.slice());
+      // até 2 novas rodadas só com o que faltou (a escolha do usuário por IA é respeitada: nunca vira questão real)
+      for (var rod = 0; rod < 2 && meu === token; rod++) {
+        var refazer = [];
+        grupos.forEach(function (g) { for (var f = g.nIA - g.ia.length; f > 0; f -= (g.mat === 'Língua Portuguesa' ? 1 : 2)) refazer.push({ g: g, q: Math.min(f, g.mat === 'Língua Portuguesa' ? 1 : 2) }); });
+        if (!refazer.length) break;
+        st.gerando.msg = 'Completando questões inéditas que faltaram…'; st.gerando.total += refazer.reduce(function (s, t) { return s + t.q; }, 0); notify();
+        await rodar(refazer);
+      }
       if (meu !== token) return;
 
-      var itens = [];
+      var itens = [], faltaIA = 0;
       grupos.forEach(function (g) {
-        var lista = g.reais.concat(g.ia), falta = g.n - lista.length;
-        if (falta > 0) { // IA falhou: completa com reais ainda não usadas
-          var extra = embaralhar(g.pm.filter(function (q) { return !usados.has(q.id); })).slice(0, falta);
-          extra.forEach(function (q) { usados.add(q.id); }); lista = lista.concat(extra);
-          if (lista.length < g.n) st.avisos.push(g.mat + ': só ' + lista.length + ' de ' + g.n + ' questões disponíveis.');
-        }
-        embaralhar(lista).forEach(function (q) { itens.push(q); });
+        faltaIA += Math.max(0, g.nIA - g.ia.length);
+        embaralhar(g.reais.concat(g.ia)).forEach(function (q) { itens.push(q); });
       });
-      if (!itens.length) { st.fase = 'config'; st.avisos.push('Não foi possível montar o simulado com esses filtros.'); return notify(); }
-      if (falhas) st.avisos.push(falhas + ' questão(ões) inédita(s) não puderam ser geradas e foram substituídas por questões reais quando possível.');
+      if (!itens.length) { st.fase = 'config'; st.avisos.push('Não foi possível gerar as questões inéditas' + (ultimoErro ? ' (' + ultimoErro + ')' : '') + '. Confira a chave em Configurações → API e tente de novo.'); return notify(); }
+      if (faltaIA) st.avisos.push(faltaIA + ' questão(ões) inédita(s) não puderam ser geradas' + (ultimoErro ? ' (' + ultimoErro + ')' : '') + '; o simulado foi montado sem substituí-las por questões reais.');
       comecar(itens, cfg);
     }
 

@@ -62,11 +62,11 @@
     if (!cand.length) return { termo: termo, interpretacao: cut(exp.interpretacao, 120), resultados: [], total: 0, sugestoes: [] };
 
     var assunto = 'ASSUNTO: ' + termo + '\nINTERPRETAÇÃO: ' + cut(exp.interpretacao, 160) + '\nSINÔNIMOS E CONCEITOS RELACIONADOS: ' + termos.slice(0, 40).join(', ');
-    var lotes = []; for (var i = 0; i < cand.length; i += 30) lotes.push(cand.slice(i, i + 30));
+    var tam = B.modoServidor && B.modoServidor() ? 14 : 30, lotes = []; for (var i = 0; i < cand.length; i += tam) lotes.push(cand.slice(i, i + tam));
     var falhas = 0, vistos = new Set(), res = [];
     await pool(async function (lote) {
       try {
-        var r = await B.geminiJSON({ tier: 'flash', sistema: SIS_JUIZ, usuario: assunto + '\n\nQUESTÕES:\n' + lote.map(textoQ).join('\n'), schema: SCH_JUIZ, temperatura: 0, maxTokens: 2500, think: 'low' });
+        var r = await B.geminiJSON({ tier: 'flash', sistema: SIS_JUIZ, usuario: assunto + '\n\nQUESTÕES:\n' + lote.map(textoQ).join('\n'), schema: SCH_JUIZ, temperatura: 0, maxTokens: 2500, think: B.modoServidor && B.modoServidor() ? 'min' : 'low' });
         var ids = new Set(lote.map(function (q) { return q.id; }));
         (r.resultados || []).forEach(function (x) { var s = Math.max(0, Math.min(100, Math.round(+x.score || 0))); if (x && ids.has(x.id) && !vistos.has(x.id) && s >= 50) { vistos.add(x.id); res.push({ id: x.id, score: s }); } });
       } catch (e) { falhas++; }

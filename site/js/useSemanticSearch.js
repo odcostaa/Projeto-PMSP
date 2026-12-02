@@ -2,7 +2,7 @@
 (function (w) {
   'use strict';
   var E = (w.Eleva = w.Eleva || {});
-  var KEY = 'pmsp-sem:v1', TTL = 30 * 864e5, MAX = 60;
+  var KEY = 'pmsp-sem:v2', TTL = 30 * 864e5, MAX = 60;
 
   var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   function lerCache() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }

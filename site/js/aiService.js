@@ -26,8 +26,15 @@
     throw ultimo;
   }
 
+  /* Ordem: IA do navegador/proxy do site (analisa o sentido, sem limite de 10 s) -> Functions de busca/geração do servidor. */
+  async function duas(cliente, servidor) {
+    var c = E.aiClient && E.aiClient.temChave(), ec = null;
+    if (c) { try { return await cliente(); } catch (e) { ec = e; } }
+    try { return await servidor(); }
+    catch (es) { if (ec && (es.code === 'sem_chave' || es.code === 'offline')) throw ec; throw es; }
+  }
   E.ai = {
-    semanticSearch: function (termo) { return post('semantic-search', { termo: termo }, 15000, 1); },
-    gerarQuestoes: function (materia, quantidade, tema) { return post('generate-simulado', { materia: materia, quantidade: quantidade, tema: tema || '' }, 16000, 1); }
+    semanticSearch: function (termo) { return duas(function () { return E.aiClient.semanticSearch(termo); }, function () { return post('semantic-search', { termo: termo }, 15000, 1); }); },
+    gerarQuestoes: function (materia, quantidade, tema) { return duas(function () { return E.aiClient.gerarQuestoes(materia, quantidade, tema); }, function () { return post('generate-simulado', { materia: materia, quantidade: quantidade, tema: tema || '' }, 16000, 1); }); }
   };
 })(window);

@@ -1,0 +1,7 @@
+{
+  "name": "projeto-pmsp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App de estudos PMSP. As Netlify Functions guardam a chave do Gemini no Netlify Blobs.",
+  "dependencies": { "@netlify/blobs": "^8.2.0" }
+}

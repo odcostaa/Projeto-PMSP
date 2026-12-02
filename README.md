@@ -27,7 +27,7 @@ As duas funcionalidades novas chamam o Gemini **por Netlify Functions**; a chave
 ### Variáveis de ambiente (Netlify → Site configuration → Environment variables)
 | Variável | Obrigatória | Descrição |
 |---|---|---|
-| `GEMINI_API_KEY` | sim | Chave do Google AI Studio (`AIza…`) ou do Vertex AI Express (`AQ.…`); o formato é detectado sozinho |
+| `GEMINI_API_KEY` | não (reserva) | Chave do Google AI Studio (`AIza…`) ou do Vertex AI Express (`AQ.…`); o formato é detectado sozinho |
 | `GEMINI_MODEL_SEARCH` | não | Padrão `gemini-3.5-flash-lite` |
 | `GEMINI_MODEL_GENERATE` | não | Padrão `gemini-3.5-flash` |
 | `RATE_SEARCH_PER_MIN` / `RATE_GENERATE_PER_MIN` | não | Limite por IP/minuto (padrão 15 e 40; vale por instância da function) |
@@ -38,3 +38,17 @@ Depois de salvar a variável, faça um novo deploy. As functions têm timeout de
 ### Notas
 - A nota de corte do diagnóstico é uma referência (`NOTA_CORTE_PCT = 50` em `site/js/useSimulado.js`); ajuste conforme o edital vigente.
 - A distribuição do simulado oficial está em `OFICIAL` no mesmo arquivo.
+
+### IA pessoal no navegador (busca por sentido e geração)
+Se houver uma chave em **Configurações → API**, a busca por tema e a geração de questões inéditas usam essa chave direto no navegador (`site/js/aiClient.js`), sem o limite de 10 s das Functions. A busca faz 3 etapas: (1) a IA interpreta o termo (sinônimos, conceitos da resolução, matérias prováveis); (2) o app separa candidatas pelo texto completo e pelas matérias prováveis; (3) a IA julga o sentido de cada questão em lotes. Sem chave, ou se falhar, cai para as Functions do servidor e depois para palavras-chave. No simulado, questões que a IA não conseguiu gerar **nunca** são trocadas por questões reais.
+
+
+### Chave da IA no banco (sem depender do usuário)
+A chave do Gemini fica no **banco do próprio site (Netlify Blobs)**, não no navegador e não precisa estar nas variáveis do Netlify. Qualquer aparelho que abrir o site já usa a IA, sem cadastrar nada.
+- **Configuração única na Netlify:** variável `ADMIN_PASSWORD` (a senha do painel). Depois do deploy, abra o site → **Configurações → Administrador**, digite a senha e cole a chave (`AIza…` ou `AQ.…`) → *Salvar no banco*. Para trocar a chave no futuro, repita: não precisa de novo deploy.
+- `netlify/functions/config-ia.js`: status público (nunca devolve a chave) e ações de administrador (salvar, remover, testar).
+- `netlify/functions/gemini-proxy.js`: proxy usado pela explicação, chat, busca por sentido e geração de simulado. Protegido por mesma origem, limite por IP (`RATE_PROXY_PER_MIN`, padrão 40), teto de tokens e tamanho.
+- `netlify/functions/lib/chave.js`: leitura do banco (cache de 60 s) com reserva na variável `GEMINI_API_KEY`.
+- A chave pessoal em Configurações continua opcional e tem prioridade só naquele navegador.
+- Limites: as Functions têm 10 s por chamada; por isso os lotes do proxy são pequenos. Quem usa chave pessoal não tem esse limite.
+- Aviso: o endpoint do proxy é público; qualquer visitante consome a sua cota da IA. O limite por IP reduz o abuso, mas não o elimina.
