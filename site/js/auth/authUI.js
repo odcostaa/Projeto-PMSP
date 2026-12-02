@@ -95,8 +95,9 @@
   /* ---------- montagem ---------- */
   function raiz() { var r = $('eleva-auth'); if (!r) { r = d.createElement('div'); r.id = 'eleva-auth'; r.hidden = true; d.body.insertBefore(r, d.body.firstChild); } return r; }
   function mostrar(tela) {
-    var r = raiz(); S.tela = tela;
-    if (!tela) { r.hidden = true; r.innerHTML = ''; d.body.classList.remove('auth-tela'); return; }
+    var r = raiz(); r.classList.toggle('troca', !r.hidden && !!S.tela && !!tela && tela !== 'land' && S.tela !== 'land'); S.tela = tela;
+    if (!tela) { d.body.classList.remove('auth-tela'); if (r.hidden) return; r.classList.add('saindo'); clearTimeout(mostrar.t); mostrar.t = setTimeout(function () { if (!S.tela) { r.hidden = true; r.innerHTML = ''; } r.classList.remove('saindo'); }, 230); return; }
+    clearTimeout(mostrar.t); r.classList.remove('saindo');
     if (tela === 'land') { r.innerHTML = landing(); carregaStats().then(function (s) { if (S.tela === 'land' && !S.statsOk) { S.statsOk = 1; r.innerHTML = landing(); } }); }
     else r.innerHTML = paginaAuth(tela);
     r.hidden = false; d.body.classList.add('auth-tela'); w.scrollTo(0, 0);
@@ -116,8 +117,9 @@
   /* ---------- card de login (modal) ---------- */
   function abrirModal(motivo, modo) {
     var u = A.usuario();
-    S.foco = d.activeElement; S.modal = modo || (u && !u.verificado ? 'verificar' : 'entrar');
+    var jaAberto = !!S.modal; S.foco = jaAberto ? S.foco : d.activeElement; S.modal = modo || (u && !u.verificado ? 'verificar' : 'entrar');
     var m = $('eleva-gate'); if (!m) { m = d.createElement('div'); m.id = 'eleva-gate'; d.body.appendChild(m); }
+    m.classList.toggle('troca', jaAberto);
     var corpo = S.modal === 'verificar' ? verificar('m') : form(S.modal, 'm');
     m.innerHTML = '<div class="gt-bg" data-auth="fechar"></div><div class="gt-card" role="dialog" aria-modal="true" aria-labelledby="af-t-m"><button class="gt-x" type="button" data-auth="fechar" aria-label="Fechar">×</button>' +
       (motivo ? '<div class="gt-motivo">' + esc(motivo) + '</div>' : '') + corpo + '<p class="af-rodape"><a href="#" data-auth="explorar-fechar">Continuar explorando sem conta</a></p></div>';

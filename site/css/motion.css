@@ -1,0 +1,32 @@
+/* Micro-animações discretas do Eleva PMSP (respeitam "reduzir movimento"). */
+@keyframes e-fade{from{opacity:0}to{opacity:1}}
+@keyframes e-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes e-pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes e-bar{0%{transform:scaleX(0);opacity:1}70%{transform:scaleX(.85);opacity:1}100%{transform:scaleX(1);opacity:0}}
+/* troca de páginas do app */
+main section[id^="v-"]:not([hidden]){animation:e-up .28s ease both}
+/* landing / login: entrada e saída */
+#eleva-auth:not([hidden]){animation:e-fade .25s ease both}
+#eleva-auth.saindo{animation:none;opacity:0;transform:scale(1.01);transition:opacity .22s ease,transform .22s ease;pointer-events:none}
+.ld-hero .ld-in>*,.au-card{animation:e-up .45s ease both}
+.ld-card{animation:e-up .6s .15s ease both}
+.ld-feat article,.ld-steps li{animation:e-up .45s ease both}
+.ld-feat article:nth-child(2),.ld-steps li:nth-child(2){animation-delay:.06s}.ld-feat article:nth-child(3),.ld-steps li:nth-child(3){animation-delay:.12s}
+.ld-feat article:nth-child(n+4){animation-delay:.18s}
+/* card de login e avisos */
+#eleva-gate:not([hidden]) .gt-bg,#eleva-doc:not([hidden]) .gt-bg{animation:e-fade .2s ease both}
+#eleva-gate:not([hidden]) .gt-card,#eleva-doc:not([hidden]) .gt-card{animation:e-pop .26s cubic-bezier(.2,.8,.2,1) both}
+.nu-menu:not([hidden]){animation:e-pop .16s ease both}
+.af-geral.erro,.af-geral.ok,.af-err:not(:empty){animation:e-fade .2s ease both}
+/* cartões de questão (classe aplicada só quando a lista muda) */
+article.q.e-novo{animation:e-up .32s ease both;animation-delay:calc(var(--i,0)*35ms)}
+/* feedback de clique */
+.btn,.af-btn,.act,.lk,.nu-btn,.alt .let{transition:transform .12s ease,background-color .15s ease,border-color .15s ease,opacity .15s ease,box-shadow .15s ease}
+.btn:active:not(:disabled),.af-btn:active:not(:disabled),.act:active,.nu-btn:active{transform:scale(.97)}
+.af-btn:hover:not(:disabled){transform:translateY(-1px)}
+/* barra de progresso no topo */
+#eleva-bar{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--blue);transform-origin:left;transform:scaleX(0);opacity:0;z-index:400;pointer-events:none}
+#eleva-bar.on{animation:e-bar .55s ease-out both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* trocar Entrar/Criar conta não reanima o container (evita o texto "pular") */
+#eleva-auth.troca .au-card,#eleva-gate.troca .gt-card,#eleva-gate.troca .gt-bg{animation:none!important}
