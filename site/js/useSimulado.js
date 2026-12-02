@@ -54,6 +54,8 @@
         if (meu !== token) return;
       }
       var usados = new Set(), grupos = [], tarefas = [];
+      /* questões por chamada: 1 no servidor (limite de 10 s por chamada) ou em Língua Portuguesa (texto-base); 2 nas demais com chave pessoal */
+      var porChamada = function (mat) { return (mat === 'Língua Portuguesa' || (B && B.modoServidor && B.modoServidor())) ? 1 : 2; };
       plano.forEach(function (p) {
         var mat = p[0], n = p[1], pm = pool.filter(function (q) { return q.materia === mat; });
         var pt = idsTema ? pm.filter(function (q) { return idsTema.has(q.id); }) : pm;
@@ -62,7 +64,7 @@
         nIA += nReal - reais.length; // falta de reais vira inédita
         reais.forEach(function (q) { usados.add(q.id); });
         grupos.push({ mat: mat, n: n, reais: reais, ia: [], nIA: nIA, pm: pm });
-        for (var r = nIA; r > 0; r -= (mat === 'Língua Portuguesa' ? 1 : 2)) tarefas.push({ g: grupos[grupos.length - 1], q: Math.min(r, mat === 'Língua Portuguesa' ? 1 : 2) });
+        for (var r = nIA; r > 0; r -= porChamada(mat)) tarefas.push({ g: grupos[grupos.length - 1], q: Math.min(r, porChamada(mat)) });
       });
 
       st.gerando.total = tarefas.reduce(function (s, t) { return s + t.q; }, 0);
@@ -75,7 +77,11 @@
             try {
               var r = await opt.ai.gerarQuestoes(t.g.mat, t.q, cfg.tema);
               (r.questoes || []).forEach(function (q) { if (t.g.ia.length < t.g.nIA) t.g.ia.push(q); });
-            } catch (e) { ultimoErro = (e && e.message) || 'falha desconhecida'; }
+            } catch (e) {
+              ultimoErro = (e && e.message) || 'falha desconhecida';
+              // cota/limite de pedidos: espera e recoloca na fila (até 3 vezes) em vez de desistir
+              if (e && (e.code === 'ia_cota' || /429|cota|Muitas requisi/i.test(ultimoErro)) && (t.tent = (t.tent || 0) + 1) <= 3) { await new Promise(function (ok) { setTimeout(ok, 6000 * t.tent); }); fila.push(t); continue; }
+            }
             st.gerando.feitas = Math.min(st.gerando.total, st.gerando.feitas + t.q); notify('progresso');
           }
         }
@@ -85,7 +91,7 @@
       // até 2 novas rodadas só com o que faltou (a escolha do usuário por IA é respeitada: nunca vira questão real)
       for (var rod = 0; rod < 2 && meu === token; rod++) {
         var refazer = [];
-        grupos.forEach(function (g) { for (var f = g.nIA - g.ia.length; f > 0; f -= (g.mat === 'Língua Portuguesa' ? 1 : 2)) refazer.push({ g: g, q: Math.min(f, g.mat === 'Língua Portuguesa' ? 1 : 2) }); });
+        grupos.forEach(function (g) { for (var f = g.nIA - g.ia.length; f > 0; f -= porChamada(g.mat)) refazer.push({ g: g, q: Math.min(f, porChamada(g.mat)) }); });
         if (!refazer.length) break;
         st.gerando.msg = 'Completando questões inéditas que faltaram…'; st.gerando.total += refazer.reduce(function (s, t) { return s + t.q; }, 0); notify();
         await rodar(refazer);

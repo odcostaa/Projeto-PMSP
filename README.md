@@ -47,7 +47,7 @@ Se houver uma chave em **Configurações → API**, a busca por tema e a geraç�
 A chave do Gemini fica no **banco do próprio site (Netlify Blobs)**, não no navegador e não precisa estar nas variáveis do Netlify. Qualquer aparelho que abrir o site já usa a IA, sem cadastrar nada.
 - **Configuração única na Netlify:** variável `ADMIN_PASSWORD` (a senha do painel). Depois do deploy, abra o site → **Configurações → Administrador**, digite a senha e cole a chave (`AIza…` ou `AQ.…`) → *Salvar no banco*. Para trocar a chave no futuro, repita: não precisa de novo deploy.
 - `netlify/functions/config-ia.js`: status público (nunca devolve a chave) e ações de administrador (salvar, remover, testar).
-- `netlify/functions/gemini-proxy.js`: proxy usado pela explicação, chat, busca por sentido e geração de simulado. Protegido por mesma origem, limite por IP (`RATE_PROXY_PER_MIN`, padrão 40), teto de tokens e tamanho.
+- `netlify/functions/gemini-proxy.js`: proxy usado pela explicação, chat, busca por sentido e geração de simulado. Protegido por mesma origem, limite por IP (`RATE_PROXY_PER_MIN`, padrão 150; um simulado oficial 100% IA faz cerca de 60 chamadas), teto de tokens e tamanho.
 - `netlify/functions/lib/chave.js`: leitura do banco (cache de 60 s) com reserva na variável `GEMINI_API_KEY`.
 - A chave pessoal em Configurações continua opcional e tem prioridade só naquele navegador.
 - Limites: as Functions têm 10 s por chamada; por isso os lotes do proxy são pequenos. Quem usa chave pessoal não tem esse limite.

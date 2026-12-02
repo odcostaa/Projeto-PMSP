@@ -7,7 +7,7 @@ const { erro, resp, respErro, proteger, geminiBruto, modelosDisponiveis } = requ
 
 exports.handler = async (event) => {
   try {
-    const c = proteger(event, 'proxy', Number(process.env.RATE_PROXY_PER_MIN) || 40, 5000000);
+    const c = proteger(event, 'proxy', Number(process.env.RATE_PROXY_PER_MIN) || 150, 5000000);
     const tier = c.tier === 'lite' ? 'lite' : 'flash';
     let contents = c.contents;
     if (!Array.isArray(contents)) {
