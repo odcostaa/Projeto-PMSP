@@ -29,7 +29,7 @@
       (tipo === 'password' ? '<button type="button" class="af-eye" data-auth="eye" aria-label="Mostrar ou ocultar a senha" aria-pressed="false">' + ICON.eye + '</button>' : '') +
       '</div>' + (extra.dica ? '<small class="af-dica">' + extra.dica + '</small>' : '') + '<small class="af-err" id="' + fid + '-e" role="alert"></small></div>';
   }
-  function aviso() { return A.disponivel() ? (A.demo ? '<div class="af-note demo" role="note"><b>Modo demonstração</b> — sem banco de dados; a conta vale só nesta aba.</div>' : '') : '<div class="af-note" role="note"><b>Login em breve.</b> As contas ainda estão sendo ativadas. Enquanto isso você pode explorar as questões sem conta.</div>'; }
+  function aviso() { return A.disponivel() ? (A.demo ? '<div class="af-note demo" role="note"><b>Modo de teste</b> — o banco de dados ainda não foi conectado; esta conta vale só neste navegador.</div>' : '') : '<div class="af-note" role="note"><b>Login em breve.</b> As contas ainda estão sendo ativadas. Enquanto isso você pode explorar as questões sem conta.</div>'; }
   function form(modo, ctx) {
     var off = !A.disponivel() ? ' disabled' : '';
     if (modo === 'recuperar') {
@@ -75,7 +75,7 @@
     var rec = [['Questões reais da VUNESP', 'Provas anteriores do Soldado PM-SP, com gabarito, texto de apoio e figuras, organizadas por matéria.'], ['Simulados no padrão da banca', 'Oficial com 60 questões e 4 horas, ou personalizado. Misture questões reais e inéditas geradas por IA.'], ['Busca por sentido', 'Procure por assunto, não só por palavra: a IA entende sinônimos e o que a resolução exige.'], ['Explicação passo a passo', 'Entenda por que a alternativa é a certa e por que as outras estão erradas, de forma direta.'], ['Desempenho e revisão', 'Veja seus acertos por matéria e refaça o que errou ou o que já esqueceu.'], ['Anotações e marcadores', 'Marque questões, escreva observações e volte nelas quando precisar.']];
     var faq = [['Preciso de conta para usar?', 'Você pode explorar as questões sem conta. Para responder, fazer simulados, usar a IA e salvar seu progresso, é preciso entrar.'], ['As questões são oficiais?', 'Vêm das provas anteriores aplicadas pela VUNESP. Confira sempre com o gabarito oficial: pode haver falhas de extração. As questões de IA têm selo "inédita".'], ['Meus dados ficam seguros?', 'Cada conta acessa apenas o próprio histórico. O apelido é o único dado exibido a outros alunos.'], ['Funciona no celular?', 'Sim. O site se adapta a telas pequenas e tem modo claro e escuro.']];
     return '<header class="ld-top"><div class="ld-in"><a class="ld-brand" href="#/inicio">Eleva <small>PMSP</small></a><nav class="ld-nav"><button class="af-link" data-auth="tela:entrar">Entrar</button><button class="af-btn pri sm" data-auth="tela:cadastro">Criar conta</button></nav></div></header>' +
-      '<section class="ld-hero"><div class="ld-in ld-grid"><div><p class="ld-eyebrow">Preparação para Soldado PM-SP</p><h1>Treine com as questões reais da VUNESP e evolua prova após prova.</h1><p class="ld-sub">Banco de provas anteriores, simulados no padrão da banca e uma IA que explica cada resposta sem enrolação.</p>' +
+      '<section class="ld-hero"><div class="ld-in ld-grid"><div><p class="ld-eyebrow">Preparação para Soldado PM-SP</p><h1>Eleva PMSP, o melhor site de estudos para o Soldado PM.</h1><p class="ld-sub">Questões reais da VUNESP, simulados no padrão da banca e uma IA que explica cada resposta sem enrolação. Evolua prova após prova.</p>' +
       '<div class="ld-cta"><button class="af-btn pri lg" data-auth="tela:cadastro">Criar conta grátis</button><button class="af-btn ghost lg" data-auth="explorar">Explorar sem conta</button></div>' +
       '<div class="ld-nums">' + n(st.q, 'questões') + n(st.p, 'provas') + n(st.m, 'matérias') + '</div></div>' +
       '<div class="ld-card" aria-hidden="true"><small>Exemplo ilustrativo</small><b>Qual alternativa está de acordo com a norma-padrão?</b><ul><li><i>A</i> Alternativa de exemplo</li><li class="on"><i>B</i> Alternativa de exemplo ' + ICON.ok + '</li><li><i>C</i> Alternativa de exemplo</li></ul><div class="ld-ia"><span class="spin"></span> A IA explica por que a B está certa</div></div></div></section>' +
@@ -176,6 +176,7 @@
 
   /* ---------- barra do topo ---------- */
   function pintaNav() {
+    d.body.classList.toggle('eleva-anon', A.exigeLogin() && !A.logado());
     var nav = d.querySelector('.nav .in'); if (!nav) return; var s = $('nav-user'); if (!s) { s = d.createElement('div'); s.id = 'nav-user'; nav.appendChild(s); }
     var u = A.usuario();
     if (u && u.verificado) {
@@ -192,7 +193,7 @@
     ['[data-let],[data-resp]', 'Entre para responder questões e salvar seu desempenho.'],
     ['[data-act="mar"],[data-act="not"],[data-salvar="nota"]', 'Entre para salvar marcadores e anotações na sua conta.'],
     ['[data-act="com"],[data-ia],[data-chat],#sem-go', 'Entre para usar a explicação e a busca com IA.'],
-    ['[data-a="iniciar"]', 'Entre para fazer simulados e guardar seu histórico.']
+    ['[data-a="iniciar"],[data-a="continuar"],[data-a="refazer"]', 'Entre para fazer simulados e guardar seu histórico.']
   ];
   function porteiro(ev) {
     if (!A.exigeLogin() || A.logado() || ev.target.closest('#eleva-gate,#eleva-auth')) return;
@@ -218,6 +219,7 @@
     var emModal = !!el.closest('#eleva-gate');
     if (a.indexOf('tela:') === 0) { var t = a.slice(5); if (emModal && t !== 'land') return abrirModal(S.motivo, t); return irParaTela(t); }
     if (a === 'fechar') return fecharModal();
+    if (a.indexOf('gate:') === 0) return abrirModal(a.slice(5), 'entrar');
     if (a === 'explorar' || a === 'explorar-fechar') { try { sessionStorage.setItem('eleva-explorar', '1'); } catch (e) {} if (A.usuario() && !A.usuario().verificado && a === 'explorar') { /* mantém aviso */ } return fecharTudo(); }
     if (a === 'eye') { var i = el.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; el.setAttribute('aria-pressed', String(i.type === 'text')); return; }
     if (a === 'google') { var ctx = emModal ? 'm' : 'p', root = ctxEl(el); el.disabled = true; geral(ctx, ''); A.signInGoogle().catch(function (e) { geral(ctx, A.mensagem(e)); }).then(function () { el.disabled = !A.disponivel(); }); return; }
@@ -239,6 +241,8 @@
     if (t && !A.logado()) mostrar(t); else if (!location.hash && S.tela && S.tela !== 'verificar') mostrar(null);
   });
 
+  var bd = d.querySelector('.brand'); if (bd) { bd.style.cursor = 'pointer'; bd.addEventListener('click', function () { if (A.exigeLogin() && !A.logado()) irParaTela('land'); }); }
+  var dv = $('v-d'); if (dv && !$('d-lock')) { var lk = d.createElement('div'); lk.id = 'd-lock'; lk.className = 'box'; lk.innerHTML = '<b>Seu desempenho fica salvo na sua conta.</b><p>Entre ou crie uma conta para responder questões e acompanhar seus acertos por matéria.</p><div class="acoes"><button class="af-btn pri sm" data-auth="gate:Entre ou crie uma conta para ver seu desempenho.">Entrar ou criar conta</button></div>'; dv.insertBefore(lk, dv.firstChild); }
   A.onChange(aoMudarUsuario);
   if (!$('nav-user')) pintaNav();
   E.authUI = { abrir: abrirModal, landing: function () { irParaTela('land'); } };

@@ -44,8 +44,8 @@
   /* Demonstração (?demo=1): SEM banco, sessão só nesta aba. Serve apenas para ver o fluxo; nunca guarda senha. */
   AD.demo = (function () {
     var cb = null, K = 'eleva-demo-user';
-    function ler() { try { return JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (e) { return null; } }
-    function gravar(u) { try { if (u) sessionStorage.setItem(K, JSON.stringify(u)); else sessionStorage.removeItem(K); } catch (e) {} cb && cb(u); }
+    function ler() { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { return null; } }
+    function gravar(u) { try { if (u) localStorage.setItem(K, JSON.stringify(u)); else localStorage.removeItem(K); } catch (e) {} cb && cb(u); }
     var espera = function (v) { return new Promise(function (ok) { setTimeout(function () { ok(v); }, 500); }); };
     return {
       disponivel: true, demo: true,
@@ -62,7 +62,7 @@
 
   /* ---------- API pública ---------- */
   var adapter = null, user = null, ouvintes = [], pronto = false;
-  function escolher() { var n = DEMO ? 'demo' : (CFG.provedor || 'nenhum'); return AD[n] ? n : 'nenhum'; }
+  function escolher() { var n = (DEMO || CFG.provedor === 'demo') ? 'demo' : (CFG.provedor || 'nenhum'); return AD[n] ? n : 'nenhum'; }
   function emitir() { ouvintes.slice().forEach(function (f) { try { f(user); } catch (e) { console.error('[auth]', e); } }); }
   function envolve(fn) {
     return function () {
@@ -74,7 +74,7 @@
     };
   }
   var A = {
-    validar: V, mensagem: msgDe, demo: DEMO,
+    validar: V, mensagem: msgDe, demo: DEMO || CFG.provedor === 'demo',
     registrar: function (nome, impl) { AD[nome] = impl; if (!adapter && escolher() === nome) A.iniciar(); },
     iniciar: function () {
       var nome = escolher(); adapter = AD[nome];
