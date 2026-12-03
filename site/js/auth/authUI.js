@@ -32,6 +32,11 @@
   function aviso() { return A.disponivel() ? (A.demo ? '<div class="af-note demo" role="note"><b>Modo de teste</b> — o banco de dados ainda não foi conectado; esta conta vale só neste navegador.</div>' : '') : '<div class="af-note" role="note"><b>Login em breve.</b> As contas ainda estão sendo ativadas. Enquanto isso você pode explorar as questões sem conta.</div>'; }
   function form(modo, ctx) {
     var off = !A.disponivel() ? ' disabled' : '';
+    if (modo === 'novasenha') {
+      return '<h2 class="af-h" id="af-t-' + ctx + '">Criar nova senha</h2><p class="af-p">Escolha uma nova senha para a sua conta.</p>' +
+        '<form class="af" data-form="novasenha" data-ctx="' + ctx + '" novalidate>' + campo(ctx, 'senha', 'Nova senha', 'password', { ac: 'new-password', ph: 'Mínimo 8 caracteres, com letras e números' }) +
+        '<div class="af-geral" id="a-' + ctx + '-g" role="alert" aria-live="polite"></div><button class="af-btn pri" type="submit">Salvar nova senha</button></form>';
+    }
     if (modo === 'recuperar') {
       return '<h2 class="af-h" id="af-t-' + ctx + '">Recuperar senha</h2><p class="af-p">Informe o e-mail da conta. Enviaremos um link para criar uma nova senha.</p>' + aviso() +
         '<form class="af" data-form="recuperar" data-ctx="' + ctx + '" novalidate>' + campo(ctx, 'email', 'E-mail', 'email', { ac: 'email', ph: 'voce@email.com' }) +
@@ -42,8 +47,7 @@
     return '<div class="af-tabs" role="tablist" aria-label="Acesso"><button role="tab" type="button" data-auth="tela:entrar" aria-selected="' + !cad + '">Entrar</button><button role="tab" type="button" data-auth="tela:cadastro" aria-selected="' + cad + '">Criar conta</button></div>' +
       '<h2 class="af-h" id="af-t-' + ctx + '">' + (cad ? 'Crie sua conta' : 'Bem-vindo de volta') + '</h2>' +
       '<p class="af-p">' + (cad ? 'Salve seu progresso, faça simulados e estude com a IA.' : 'Entre para continuar de onde parou.') + '</p>' + aviso() +
-      '<button class="af-btn goo" type="button" data-auth="google"' + off + '>' + ICON.google + ' Continuar com o Google</button>' +
-      '<div class="af-ou"><span>ou com e-mail</span></div>' +
+      (A.temGoogle() ? '<button class="af-btn goo" type="button" data-auth="google"' + off + '>' + ICON.google + ' Continuar com o Google</button><div class="af-ou"><span>ou com e-mail</span></div>' : '') +
       '<form class="af" data-form="' + modo + '" data-ctx="' + ctx + '" novalidate>' +
       (cad ? campo(ctx, 'nome', 'Nome', 'text', { ac: 'name', ph: 'Seu nome completo', max: 60 }) + campo(ctx, 'apelido', 'Apelido público', 'text', { ac: 'username', ph: 'ex.: soldado_silva', max: 20, dica: 'É o nome que outros alunos verão. 3 a 20 caracteres: letras, números e _.' }) : '') +
       campo(ctx, 'email', 'E-mail', 'email', { ac: 'email', ph: 'voce@email.com' }) +
@@ -138,8 +142,8 @@
   function valida(f) {
     var m = f.dataset.form, v = A.validar, ok = true, fd = function (n) { var i = f.querySelector('[name=' + n + ']'); return i ? i.value : ''; };
     if (m === 'cadastro') { ok = erroCampo(f, 'nome', v.nome(fd('nome'))) && ok; ok = erroCampo(f, 'apelido', v.apelido(fd('apelido'))) && ok; }
-    ok = erroCampo(f, 'email', v.email(fd('email'))) && ok;
-    if (m !== 'recuperar') ok = erroCampo(f, 'senha', m === 'cadastro' ? v.senha(fd('senha')) : (fd('senha') ? '' : 'Informe a senha.')) && ok;
+    if (m !== 'novasenha') ok = erroCampo(f, 'email', v.email(fd('email'))) && ok;
+    if (m !== 'recuperar') ok = erroCampo(f, 'senha', (m === 'cadastro' || m === 'novasenha') ? v.senha(fd('senha')) : (fd('senha') ? '' : 'Informe a senha.')) && ok;
     if (m === 'cadastro') { var t = f.querySelector('[name=termos]'), te = f.querySelector('#a-' + f.dataset.ctx + '-termos-e'); te.textContent = t.checked ? '' : 'Aceite os termos para criar a conta.'; ok = t.checked && ok; }
     if (!ok) { var p = f.querySelector('[aria-invalid=true]'); if (p) p.focus(); }
     return ok;
@@ -151,7 +155,8 @@
     var m = f.dataset.form, ctx = f.dataset.ctx, v = function (n) { return (f.querySelector('[name=' + n + ']') || {}).value || ''; };
     geral(ctx, ''); ocupar(f, true);
     try {
-      if (m === 'recuperar') { await A.sendReset(v('email').trim()); geral(ctx, 'Se este e-mail tiver conta, você receberá um link para criar uma nova senha.', 'ok'); }
+      if (m === 'novasenha') { await A.updatePassword(v('senha')); toast('Senha alterada com sucesso.'); fecharTudo(); }
+      else if (m === 'recuperar') { await A.sendReset(v('email').trim()); geral(ctx, 'Se este e-mail tiver conta, você receberá um link para criar uma nova senha.', 'ok'); }
       else if (m === 'cadastro') await A.signUp({ nome: v('nome').trim(), apelido: v('apelido').trim(), email: v('email').trim(), senha: v('senha') });
       else await A.signInEmail(v('email').trim(), v('senha'));
     } catch (e) {
@@ -164,12 +169,14 @@
   function aoMudarUsuario(u) {
     var antes = ultimo; ultimo = u ? u.id + (u.verificado ? 'v' : 'n') : null;
     pintaNav();
+    if (u && u.verificado && A.emRecuperacao()) { S.decidiu = true; if (S.tela !== 'novasenha') mostrar('novasenha'); return; }
     if (u && !u.verificado) { if (S.modal) trocaModal('verificar'); else if (S.tela) mostrar('verificar'); else if (!S.decidiu) mostrar('verificar'); }
     else if (u) { var teveTela = S.tela || S.modal; fecharTudo(); if (antes !== ultimo && teveTela) toast('Bem-vindo, ' + (u.apelido || u.nome) + '!'); }
     else if (antes && antes !== null && A.exigeLogin()) { sessionStorage.removeItem('eleva-explorar'); mostrar('land'); }
     if (!S.decidiu) {
       S.decidiu = true;
       var h = location.hash, mapa = { '#/entrar': 'entrar', '#/cadastro': 'cadastro', '#/recuperar': 'recuperar', '#/inicio': 'land' };
+      if (A._erroLink) { toast('Link inválido ou expirado. Peça um novo.'); A._erroLink = null; }
       if (!u && mapa[h]) mostrar(mapa[h]);
       else if (!u && A.exigeLogin() && !sessionStorage.getItem('eleva-explorar')) mostrar('land');
     }
@@ -225,7 +232,7 @@
     if (a === 'explorar' || a === 'explorar-fechar') { try { sessionStorage.setItem('eleva-explorar', '1'); } catch (e) {} if (A.usuario() && !A.usuario().verificado && a === 'explorar') { /* mantém aviso */ } return fecharTudo(); }
     if (a === 'eye') { var i = el.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; el.setAttribute('aria-pressed', String(i.type === 'text')); return; }
     if (a === 'google') { var ctx = emModal ? 'm' : 'p', root = ctxEl(el); el.disabled = true; geral(ctx, ''); A.signInGoogle().catch(function (e) { geral(ctx, A.mensagem(e)); }).then(function () { el.disabled = !A.disponivel(); }); return; }
-    if (a === 'sair') { var mn = $('nav-user').querySelector('.nu-menu'); if (mn) mn.hidden = true; return A.signOut().then(function () { fecharTudo(); }); }
+    if (a === 'sair') { var mn = $('nav-user').querySelector('.nu-menu'); if (mn) mn.hidden = true; return A.signOut().then(function () { if (!A.exigeLogin()) fecharTudo(); }); }
     if (a === 'menu') { var m = $('nav-user').querySelector('.nu-menu'); m.hidden = !m.hidden; el.setAttribute('aria-expanded', String(!m.hidden)); return; }
     if (a === 'jaconfirmei') { var c = emModal ? 'm' : 'p'; geral(c, 'Verificando…', 'ok'); return A.refresh().then(function () { if (!A.logado()) geral(c, 'Ainda não encontramos a confirmação. Clique no link do e-mail e tente de novo.'); }).catch(function (e) { geral(c, A.mensagem(e)); }); }
     if (a === 'reenviar') { var c2 = emModal ? 'm' : 'p'; el.disabled = true; return A.resendVerification().then(function () { geral(c2, 'E-mail reenviado. Pode levar alguns minutos.', 'ok'); var s = 30, tx = el.textContent; (function tk() { el.textContent = 'Reenviar em ' + s + 's'; if (s-- > 0) setTimeout(tk, 1000); else { el.textContent = tx; el.disabled = false; } })(); }).catch(function (e) { geral(c2, A.mensagem(e)); el.disabled = false; }); }

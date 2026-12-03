@@ -55,6 +55,7 @@
       signUp: function (d) { return espera().then(function () { if (/^(admin|eleva)$/i.test(d.apelido)) throw err('apelido_em_uso'); gravar({ id: 'demo-s', nome: d.nome, apelido: d.apelido, email: d.email, foto: '', verificado: false }); }); },
       sendReset: function () { return espera(); },
       resendVerification: function () { return espera(); },
+      updatePassword: function () { return espera(); },
       refresh: function () { var u = ler(); if (u && !u.verificado) { u.verificado = true; gravar(u); } return Promise.resolve(); },
       signOut: function () { gravar(null); return Promise.resolve(); }
     };
@@ -75,15 +76,19 @@
   }
   var A = {
     validar: V, mensagem: msgDe, demo: DEMO || CFG.provedor === 'demo',
-    registrar: function (nome, impl) { AD[nome] = impl; if (!adapter && escolher() === nome) A.iniciar(); },
+    registrar: function (nome, impl) { AD[nome] = impl; if (escolher() === nome && adapter !== impl) A.iniciar(); },
     iniciar: function () {
-      var nome = escolher(); adapter = AD[nome];
+      var nome = escolher(); adapter = AD[nome]; pronto = false;
       adapter.init(function (u) { user = u || null; pronto = true; emitir(); });
     },
     disponivel: function () { return !!(adapter && adapter.disponivel); },
     /* o app só bloqueia ações quando há um provedor ativo (evita travar o site antes da integração) */
     exigeLogin: function () { return A.disponivel(); },
     usuario: function () { return user; },
+    temGoogle: function () { return A.disponivel() && CFG.google !== false; },
+    emRecuperacao: function () { return !!(adapter && adapter.emRecuperacao && adapter.emRecuperacao()); },
+    token: function () { return adapter && adapter.token ? adapter.token() : null; },
+    updatePassword: function (s) { return adapter && adapter.updatePassword ? envolve('updatePassword')(s) : Promise.reject(err('indisponivel')); },
     logado: function () { return !!(user && user.verificado); },
     onChange: function (f) { ouvintes.push(f); if (pronto) f(user); return function () { ouvintes = ouvintes.filter(function (x) { return x !== f; }); }; },
     signInGoogle: envolve('signInGoogle'), signInEmail: envolve('signInEmail'), signUp: envolve('signUp'), sendReset: envolve('sendReset'),

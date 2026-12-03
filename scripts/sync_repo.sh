@@ -13,7 +13,7 @@ done
 rm -rf $R/site $R/scripts; cp -a /home/claude/site $R/site
 cp -a /home/claude/scripts $R/scripts; rm -rf $R/scripts/__pycache__ $R/scripts/srv.py
 # arquivos do servidor ficam no repo; a cópia de trabalho em /home/claude/netlify é espelho
-for x in netlify package.json netlify.toml README.md; do [ -e /home/claude/$x ] && rm -rf $R/$x && cp -a /home/claude/$x $R/$x; done
+for x in netlify supabase package.json netlify.toml README.md; do [ -e /home/claude/$x ] && rm -rf $R/$x && cp -a /home/claude/$x $R/$x; done
 git add -A
 if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$1
