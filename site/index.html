@@ -701,7 +701,7 @@
     var st = inf && inf.ativa ? '<b style="color:var(--ok,#1a7f37)">ativa</b>' : '<b>ainda não configurada pelo administrador</b>';
     c.innerHTML = '<b>Configurações</b>' +
       '<h3 style="margin:14px 0 6px;font-size:15px">Conta</h3>' +
-      (u ? '<p style="margin:0">' + esc(u.nome) + ' · <b>' + esc(u.apelido) + '</b></p><p class="muted" style="margin:2px 0 0">' + esc(u.email) + '</p>' : '<p class="muted" style="margin:0">Entre para ver os dados da conta.</p>') +
+      (u ? '<p style="margin:0">' + esc(u.nome) + ' · <b>' + esc(u.apelido) + '</b></p><p class="muted" style="margin:2px 0 0">' + esc(u.email) + ' · ' + (u.admin ? 'administrador' : 'aluno') + '</p>' + (u.admErro ? '<p class="muted" style="margin:4px 0 0">Não foi possível verificar o papel de administrador (' + esc(u.admErro) + ').</p>' : '') : '<p class="muted" style="margin:0">Entre para ver os dados da conta.</p>') +
       '<h3 style="margin:22px 0 6px;font-size:15px">Aparência</h3><div class="acoes" style="margin:0" role="radiogroup" aria-label="Tema">' +
       [['light', 'Claro'], ['dark', 'Escuro'], ['auto', 'Automático (sistema)']].map(function (t) { return '<button class="btn ' + (temaAtual() === t[0] ? '' : 'sec') + '" role="radio" aria-checked="' + (temaAtual() === t[0]) + '" data-tema="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<p class="muted" style="margin:8px 0 0">A aparência fica salva na sua conta e vale em qualquer aparelho.</p>' +
@@ -758,7 +758,7 @@
         return '<div class="linha"><span>' + esc(n) + '</span><span>' + pct(m.a, m.t) + '% (' + m.a + '/' + m.t + ')</span></div><div class="barra"><i style="width:' + pct(m.a, m.t) + '%"></i></div>';
       }).join('') : '<span class="muted">Resolva algumas questões para ver seu desempenho por disciplina.</span>') + '</div>' +
       '<div class="box"><b>Esquecer questões respondidas</b><p class="muted" style="margin:6px 0 12px">Limpa respostas, acertos e “Já respondida” (e as alternativas riscadas) para você poder resolver de novo. Anotações, marcadores e explicações da IA são mantidos.</p>' +
-      '<select id="rs-mat" aria-label="Disciplina"><option value="">Todas as disciplinas</option>' + Array.from(new Set(S.questoes.map(function (q) { return q.materia; }))).sort(function (a, b) { return a.localeCompare(b, 'pt'); }).map(function (m) { return '<option' + (m === S.rsMat ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select> ' +
+      '<select id="rs-mat" class="sel" style="width:auto;min-width:240px;margin:0 8px 8px 0;vertical-align:middle" aria-label="Disciplina"><option value="">Todas as disciplinas</option>' + Array.from(new Set(S.questoes.map(function (q) { return q.materia; }))).sort(function (a, b) { return a.localeCompare(b, 'pt'); }).map(function (m) { return '<option' + (m === S.rsMat ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select> ' +
       (S.rsConf ? '<button class="btn" data-rs="go">Confirmar: esquecer agora</button> <button class="btn sec" data-rs="no">Cancelar</button>' : '<button class="btn sec" data-rs="ask">Esquecer respondidas…</button>') + '<span id="rs-msg" class="muted" style="margin-left:10px">' + esc(S.rsMsg || '') + '</span></div>';
   }
 

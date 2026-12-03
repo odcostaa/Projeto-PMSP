@@ -81,5 +81,5 @@ grant execute on function public.admin_stats() to authenticated;
 grant execute on function public.admin_listar_usuarios(text, int, int) to authenticated;
 grant execute on function public.admin_suspender(uuid, boolean) to authenticated;
 
--- ===== Defina o administrador (a conta precisa já existir no site) =====
+-- ===== Administrador (se o painel não aparecer, rode também supabase/corrigir-admin.sql) =====
 insert into public.admins (user_id) select id from auth.users where lower(email) = 'diogovcosta1@gmail.com' on conflict do nothing;

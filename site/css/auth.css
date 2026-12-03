@@ -102,5 +102,3 @@ details{border-bottom:1px solid var(--line);padding:14px 0}summary{cursor:pointe
 .eleva-anon #tab-c{display:none}
 /* layout estável: a barra de rolagem não empurra o conteúdo ao trocar de página */
 html{scrollbar-gutter:stable}
-/* simulados: a área que muda entre Oficial e Express tem altura fixa, para o resto da tela não deslizar */
-.sim-var{min-height:322px}
