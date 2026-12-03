@@ -3,6 +3,7 @@
    Gera questões inéditas no padrão VUNESP usando questões reais do banco como few-shot.
    Cada chamada gera poucas questões para caber no timeout das functions (o cliente faz o lote). */
 const { COD, carregarQuestoes, erro, resp, respErro, proteger, limpar, gemini } = require('./lib/common');
+const { exigirLogin } = require('./lib/auth');
 
 const MODELO = process.env.GEMINI_MODEL_GENERATE || 'gemini-3.5-flash';
 const LETRAS = ['A', 'B', 'C', 'D', 'E'];
@@ -41,7 +42,8 @@ const SCHEMA = {
 
 exports.handler = async (event) => {
   try {
-    const c = proteger(event, 'gera', Number(process.env.RATE_GENERATE_PER_MIN) || 40);
+    const c = proteger(event, 'gera', 1000);
+    await exigirLogin(event, 'gera');
     const materia = String(c.materia || '');
     if (!COD[materia]) throw erro('materia', 400, 'Matéria inválida.');
     const qtd = Math.max(1, Math.min(3, parseInt(c.quantidade, 10) || 1));

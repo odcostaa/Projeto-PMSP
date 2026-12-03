@@ -24,13 +24,13 @@
       '<div class="box"><div class="sim-modos">' +
         '<button class="sim-modo" data-modo="oficial" aria-pressed="' + oficial + '"><b>Simulado Oficial PM-SP</b><span>60 questões, padrão VUNESP, 4 h</span></button>' +
         '<button class="sim-modo" data-modo="express" aria-pressed="' + !oficial + '"><b>Personalizado / Express</b><span>Você escolhe quantidade, matérias e tema</span></button></div>' +
-      (oficial
+      '<div class="sim-var">' + (oficial
         ? '<p class="muted">Distribuição do edital: ' + H.OFICIAL.map(function (x) { return x[1] + ' ' + esc(x[0]); }).join(' · ') + '.</p>'
         : '<div class="sim-f"><label>Quantidade de questões <input class="fld" id="sim-n" type="number" min="1" max="60" value="' + cfg.total + '"></label>' +
           '<div class="chips">' + [10, 20, 30, 40].map(function (v) { return '<button class="chip" data-n="' + v + '" aria-pressed="' + (cfg.total === v) + '">' + v + '</button>'; }).join('') + '</div></div>' +
           '<div class="sim-f"><span class="lbl">Matérias</span><div class="sim-mats">' + H.MATERIAS.map(function (m) { return '<label><input type="checkbox" data-mat="' + esc(m) + '"' + (cfg.materias.indexOf(m) >= 0 ? ' checked' : '') + '> ' + esc(m) + '</label>'; }).join('') + '</div></div>' +
           '<div class="sim-f"><label>Subtema (opcional) <input class="fld" id="sim-tema" maxlength="100" placeholder="ex.: Era Vargas, Crase, Regra de três" value="' + esc(cfg.tema) + '"></label>' +
-          '<span class="muted">A IA seleciona só questões do subtema e gera inéditas sobre ele.</span></div>') +
+          '<span class="muted">A IA seleciona só questões do subtema e gera inéditas sobre ele.</span></div>') + '</div>' +
       '<div class="sim-f"><label>Questões inéditas por IA: <b id="sim-pct-v">' + cfg.pctIA + '%</b> (' + (100 - cfg.pctIA) + '% reais do banco)<input id="sim-pct" type="range" min="0" max="100" step="10" value="' + cfg.pctIA + '"></label></div>' +
       '<div class="sim-f"><label class="chk"><input type="checkbox" id="sim-oc"' + (cfg.ocultarTempo ? ' checked' : '') + '> Ocultar o cronômetro (ele continua correndo)</label>' +
         '<span class="muted">Tempo total: <b>' + dur(n * cfg.minPorQ * 60000) + '</b> (' + cfg.minPorQ + ' min por questão)</span></div>' +

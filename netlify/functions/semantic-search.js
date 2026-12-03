@@ -3,6 +3,7 @@
    O servidor monta um índice compacto (id|matéria|resumo) do banco, pede ao Gemini o reranking
    semântico do termo e devolve { resultados:[{id,score}], sugestoes, interpretacao }. */
 const { COD, carregarQuestoes, erro, resp, respErro, proteger, limpar, gemini } = require('./lib/common');
+const { exigirLogin } = require('./lib/auth');
 
 const MODELO = process.env.GEMINI_MODEL_SEARCH || 'gemini-3.5-flash-lite';
 const MIN_SCORE = 50;
@@ -44,7 +45,8 @@ const SISTEMA = 'Você classifica questões de concursos da banca VUNESP (Soldad
 
 exports.handler = async (event) => {
   try {
-    const corpo = proteger(event, 'busca', Number(process.env.RATE_SEARCH_PER_MIN) || 15);
+    const corpo = proteger(event, 'busca', 1000);
+    await exigirLogin(event, 'busca');
     const termo = limpar(corpo.termo, 100);
     if (termo.length < 2) throw erro('termo', 400, 'Digite ao menos 2 caracteres.');
     const chave = norm(termo);

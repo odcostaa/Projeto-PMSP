@@ -1,13 +1,15 @@
 'use strict';
 /* POST /.netlify/functions/gemini-proxy
    { tier: 'lite'|'flash', think?: 'low'|'min', contents?, sistema?, usuario?, schema?, temperatura?, maxTokens? }
-   Proxy da IA: a chave vem do banco do site (Netlify Blobs), nunca vai ao navegador. Funciona em qualquer PC, sem cadastro do usuário.
-   Devolve { texto, json?, modelo }. Proteções: mesma origem, tamanho, limite por IP, teto de tokens. */
+   Proxy da IA: a chave vem do banco do site (Netlify Blobs), nunca vai ao navegador. Funciona em qualquer PC para qualquer conta logada; ninguém cadastra chave.
+   Devolve { texto, json?, modelo }. Proteções: exige conta logada com e-mail confirmado, mesma origem, tamanho, limite por conta (ajustável pelo admin), teto de tokens. */
 const { erro, resp, respErro, proteger, geminiBruto, modelosDisponiveis } = require('./lib/common');
+const { exigirLogin } = require('./lib/auth');
 
 exports.handler = async (event) => {
   try {
-    const c = proteger(event, 'proxy', Number(process.env.RATE_PROXY_PER_MIN) || 150, 5000000);
+    const c = proteger(event, 'proxy', 1000, 5000000);
+    await exigirLogin(event, 'ia');
     const tier = c.tier === 'lite' ? 'lite' : 'flash';
     let contents = c.contents;
     if (!Array.isArray(contents)) {

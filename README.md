@@ -45,7 +45,7 @@ Se houver uma chave em **Configurações → API**, a busca por tema e a geraç�
 
 ### Chave da IA no banco (sem depender do usuário)
 A chave do Gemini fica no **banco do próprio site (Netlify Blobs)**, não no navegador e não precisa estar nas variáveis do Netlify. Qualquer aparelho que abrir o site já usa a IA, sem cadastrar nada.
-- **Configuração única na Netlify:** variável `ADMIN_PASSWORD` (a senha do painel). Depois do deploy, abra o site → **Configurações → Administrador**, digite a senha e cole a chave (`AIza…` ou `AQ.…`) → *Salvar no banco*. Para trocar a chave no futuro, repita: não precisa de novo deploy.
+- **Admin:** não há mais senha nem `ADMIN_PASSWORD`. O administrador é a conta cadastrada na tabela `public.admins` (rode `supabase/schema.sql` e depois `supabase/admin.sql`). Logado como admin, aparece a aba **Painel Admin** (contas, estatísticas, chave geral do Gemini, limite de uso). A chave é única para todas as contas e só o servidor a vê; a IA exige conta logada com e-mail confirmado. A checagem de admin é feita no servidor/banco a cada chamada.
 - `netlify/functions/config-ia.js`: status público (nunca devolve a chave) e ações de administrador (salvar, remover, testar).
 - `netlify/functions/gemini-proxy.js`: proxy usado pela explicação, chat, busca por sentido e geração de simulado. Protegido por mesma origem, limite por IP (`RATE_PROXY_PER_MIN`, padrão 150; um simulado oficial 100% IA faz cerca de 60 chamadas), teto de tokens e tamanho.
 - `netlify/functions/lib/chave.js`: leitura do banco (cache de 60 s) com reserva na variável `GEMINI_API_KEY`.

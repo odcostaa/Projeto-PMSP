@@ -1,24 +1,21 @@
 'use strict';
 /* /.netlify/functions/config-ia
-   GET  -> { ativa, fonte: 'banco'|'variavel'|'nenhuma', final }    (público; nunca devolve a chave)
-   POST { senha, acao: 'salvar'|'remover'|'testar', chave? }         (só administrador)
-   A senha do administrador é a variável ADMIN_PASSWORD da Netlify (única configuração manual que sobra). */
-const crypto = require('crypto');
+   GET  -> { ativa, fonte: 'banco'|'variavel'|'nenhuma', final }                 (público; nunca devolve a chave)
+   POST { acao, ... } com Authorization: Bearer <token da conta>                   (SÓ administrador, conferido aqui no servidor)
+     acao: 'salvar' {chave} | 'remover' | 'testar' | 'limite_get' | 'limite_set' {limite} | 'uso'
+   O admin é quem está na tabela public.admins do Supabase. Não há senha de admin nem variável ADMIN_PASSWORD. */
 const { chave, erro, resp, respErro, proteger, limpar, geminiBruto, modelosDisponiveis } = require('./lib/common');
-
-const igual = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
+const A = require('./lib/auth');
 
 exports.handler = async (event) => {
   try {
     chave.conectar(event);
     if (event.httpMethod === 'GET') {
       const k = await chave.lerChave();
-      return resp(200, { ativa: !!k.v, fonte: k.fonte, final: k.v ? '…' + k.v.slice(-4) : '', admin: !!process.env.ADMIN_PASSWORD });
+      return resp(200, { ativa: !!k.v, fonte: k.fonte });
     }
-    const c = proteger(event, 'cfg', 8, 2000);
-    const senha = process.env.ADMIN_PASSWORD;
-    if (!senha) throw erro('sem_admin', 503, 'Defina a variável ADMIN_PASSWORD na Netlify para liberar o painel de administrador.');
-    if (!igual(c.senha || '', senha)) throw erro('senha', 401, 'Senha de administrador incorreta.');
+    const c = proteger(event, 'cfg', 60, 2000);
+    await A.admin(event);
     const acao = String(c.acao || '');
     if (acao === 'salvar') {
       const k = limpar(c.chave, 200).replace(/\s+/g, '');
@@ -28,9 +25,22 @@ exports.handler = async (event) => {
     }
     if (acao === 'remover') { await chave.removerChave(); return resp(200, { ok: true }); }
     if (acao === 'testar') {
+      const k = await chave.lerChave(); if (!k.v) throw erro('sem_chave', 400, 'Nenhuma chave cadastrada.');
       const t0 = Date.now(), m = await modelosDisponiveis();
       const r = await geminiBruto({ modelos: m.lite.concat(m.flash).slice(0, 3), corpo: { contents: [{ role: 'user', parts: [{ text: 'Responda apenas: ok' }] }], generationConfig: { maxOutputTokens: 20, temperature: 0 } }, timeoutMs: 9000 });
-      return resp(200, { ok: true, modelo: r.modelo, ms: Date.now() - t0, resposta: r.texto.slice(0, 40) });
+      return resp(200, { ok: true, modelo: r.modelo, ms: Date.now() - t0, resposta: r.texto.slice(0, 40), final: '…' + k.v.slice(-4), fonte: k.fonte });
+    }
+    if (acao === 'limite_get') return resp(200, { limite: await A.limitePorMinuto() });
+    if (acao === 'limite_set') {
+      const n = parseInt(c.limite, 10); if (!(n >= 1 && n <= 2000)) throw erro('limite', 400, 'Informe um limite entre 1 e 2000 chamadas por minuto.');
+      await chave.gravarConfig('limite_ia', n); A.invalidaLimite(); return resp(200, { ok: true, limite: n });
+    }
+    if (acao === 'uso') {
+      await A.descarregar();
+      const dias = [], hoje = new Date(Date.now() - 3 * 3600 * 1000);
+      for (let i = 6; i >= 0; i--) { const d = new Date(hoje.getTime() - i * 86400000).toISOString().slice(0, 10); const j = (await chave.lerJSON('uso_' + d)) || { total: 0, por: {} }; dias.push({ d, total: j.total || 0, por: j.por || {} }); }
+      const topo = Object.entries(dias[6].por).map(([id, v]) => ({ id, email: v.e, n: v.n })).sort((a, b) => b.n - a.n).slice(0, 10);
+      return resp(200, { dias: dias.map(x => ({ d: x.d, total: x.total })), topo_hoje: topo });
     }
     throw erro('acao', 400, 'Ação inválida.');
   } catch (e) { return respErro(e); }

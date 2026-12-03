@@ -11,7 +11,7 @@
     for (var i = 0; i <= (tentativas || 0); i++) {
       var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, timeout || 20000);
       try {
-        var r = await fetch(BASE + nome, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl.signal });
+        var r = await fetch(BASE + nome, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, (E.auth ? E.auth.headers() : {})), body: JSON.stringify(corpo), signal: ctl.signal });
         var txt = await r.text(), d = null;
         try { d = JSON.parse(txt); } catch (e) { /* resposta não-JSON (ex.: 404 fora da Netlify) */ }
         if (r.ok && d) return d;

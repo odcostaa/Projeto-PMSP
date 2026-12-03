@@ -20,4 +20,10 @@ async function lerChave() {
 async function salvarChave(k) { if (!blobs) throw new Error('Banco indisponível (@netlify/blobs).'); await loja().set('gemini_key', k); cache = { v: '', fonte: 'nenhuma', t: 0 }; }
 async function removerChave() { if (!blobs) throw new Error('Banco indisponível (@netlify/blobs).'); await loja().delete('gemini_key'); cache = { v: '', fonte: 'nenhuma', t: 0 }; }
 
-module.exports = { conectar, lerChave, salvarChave, removerChave };
+/* Configurações simples e contadores (JSON) no mesmo banco do site. */
+async function lerConfig(k) { if (!blobs) return null; return await loja().get(k); }
+async function gravarConfig(k, v) { if (!blobs) throw new Error('Banco indisponível (@netlify/blobs).'); await loja().set(k, String(v)); }
+async function lerJSON(k) { if (!blobs) return null; try { return await loja().get(k, { type: 'json' }); } catch (e) { return null; } }
+async function gravarJSON(k, v) { if (!blobs) return; await loja().setJSON(k, v); }
+
+module.exports = { conectar, lerChave, salvarChave, removerChave, lerConfig, gravarConfig, lerJSON, gravarJSON };

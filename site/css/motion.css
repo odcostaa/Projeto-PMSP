@@ -27,6 +27,7 @@ article.q.e-novo{animation:e-up .32s ease both;animation-delay:calc(var(--i,0)*3
 /* barra de progresso no topo */
 #eleva-bar{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--blue);transform-origin:left;transform:scaleX(0);opacity:0;z-index:400;pointer-events:none}
 #eleva-bar.on{animation:e-bar .55s ease-out both}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* "reduzir movimento" desliga só as animações decorativas; indicadores de carregamento continuam girando */
+@media (prefers-reduced-motion:reduce){*:not(.spin):not(.spin *),*::before,*::after{animation:none!important;transition:none!important}}
 /* trocar Entrar/Criar conta não reanima o container (evita o texto "pular") */
 #eleva-auth.troca .au-card,#eleva-gate.troca .gt-card,#eleva-gate.troca .gt-bg{animation:none!important}

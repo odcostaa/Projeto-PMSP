@@ -97,3 +97,10 @@ details{border-bottom:1px solid var(--line);padding:14px 0}summary{cursor:pointe
 @media (prefers-reduced-motion:reduce){#eleva-toast{transition:none}}
 
 #d-lock{display:none}.eleva-anon #d-lock{display:block}.eleva-anon #stats{display:none}#d-lock p{color:var(--muted);margin:6px 0 12px}
+
+/* configurações só para contas */
+.eleva-anon #tab-c{display:none}
+/* layout estável: a barra de rolagem não empurra o conteúdo ao trocar de página */
+html{scrollbar-gutter:stable}
+/* simulados: a área que muda entre Oficial e Express tem altura fixa, para o resto da tela não deslizar */
+.sim-var{min-height:322px}

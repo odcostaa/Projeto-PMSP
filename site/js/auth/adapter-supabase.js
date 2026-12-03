@@ -43,9 +43,11 @@
   }
   function carregaPerfil(u) {
     var b = base(u); if (!b.verificado) return Promise.resolve(b);
-    return fetch(URL + '/rest/v1/profiles?select=nome,apelido,foto&id=eq.' + encodeURIComponent(u.id), { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access_token } })
-      .then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { var p = l && l[0]; if (p) { b.nome = p.nome || b.nome; b.apelido = p.apelido || b.apelido; b.foto = p.foto || b.foto; } return b; })
-      .catch(function () { return b; });
+    var h = { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access_token } };
+    return Promise.all([
+      fetch(URL + '/rest/v1/profiles?select=nome,apelido,foto,suspenso&id=eq.' + encodeURIComponent(u.id), h).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
+      fetch(URL + '/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id), h).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+    ]).then(function (x) { var p = x[0] && x[0][0]; if (p) { b.nome = p.nome || b.nome; b.apelido = p.apelido || b.apelido; b.foto = p.foto || b.foto; b.suspenso = !!p.suspenso; } b.admin = !!(x[1] && x[1].length); return b; });
   }
   function aplica(s) {
     gravaSess(s); clearTimeout(timer);
@@ -86,6 +88,12 @@
     },
     emRecuperacao: function () { return rec; },
     token: function () { return sess && sess.access_token; },
+    /* chamadas autenticadas ao banco (as regras RLS e as funções admin_* decidem o que cada conta pode) */
+    rpc: function (nome, corpo) { return api('/rest/v1/rpc/' + nome, { token: sess && sess.access_token, body: corpo || {} }); },
+    rest: function (metodo, caminho, corpo, extra) {
+      var h = { apikey: KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sess && sess.access_token) }; if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+      return fetch(URL + '/rest/v1/' + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) throw mapa(r.status, j || {}); return j; }); }, function () { throw err('rede'); });
+    },
     signInGoogle: function () { location.href = URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname); return new Promise(function () {}); },
     signInEmail: function (email, senha) {
       return api('/auth/v1/token?grant_type=password', { body: { email: email, password: senha } }).then(function (j) { return aplica(nova(j)); }).catch(function (e) {

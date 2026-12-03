@@ -167,6 +167,7 @@
   /* ---------- reação à sessão ---------- */
   var ultimo = undefined;
   function aoMudarUsuario(u) {
+    if (A.ehAdmin() && !E.adminCarregado && !$('adm-js')) { var sc = d.createElement('script'); sc.id = 'adm-js'; sc.src = 'js/auth/admin.js'; d.body.appendChild(sc); }
     var antes = ultimo; ultimo = u ? u.id + (u.verificado ? 'v' : 'n') : null;
     pintaNav();
     if (u && u.verificado && A.emRecuperacao()) { S.decidiu = true; if (S.tela !== 'novasenha') mostrar('novasenha'); return; }
