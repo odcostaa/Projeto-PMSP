@@ -30,8 +30,10 @@
     if (c === 'user_already_exists' || c === 'email_exists') return err('email_existe');
     if (c === 'weak_password') return err('senha_fraca');
     if (/same_password/.test(c)) return err('senha_igual', 'A nova senha precisa ser diferente da atual.');
-    if (status >= 500) return err('desconhecido', 'O servidor está instável. Tente de novo em instantes.');
-    return err('desconhecido', 'Não foi possível concluir. Tente novamente.');
+    if (status >= 500) return err('desconhecido', 'Erro no servidor do banco. (detalhe: ' + [status, c, m].filter(Boolean).join(' · ').slice(0, 200) + ')');
+    var det = [status, c, m].filter(Boolean).join(' · ').slice(0, 200);
+    try { console.warn('[auth] erro do Supabase:', status, j); } catch (e) {}
+    return err('desconhecido', 'Não foi possível concluir. Tente novamente. (detalhe: ' + det + ')');
   }
 
   /* ---------- usuário e perfil ---------- */
@@ -92,7 +94,7 @@
       });
     },
     signUp: function (d) {
-      return api('/rest/v1/rpc/apelido_disponivel', { body: { p_apelido: d.apelido } }).then(function (ok) {
+      return api('/rest/v1/rpc/apelido_disponivel', { body: { p_apelido: d.apelido } }).catch(function (e) { if (e.code === 'rede') throw e; return true; }).then(function (ok) {
         if (ok === false) throw err('apelido_em_uso');
         return api('/auth/v1/signup', { body: { email: d.email, password: d.senha, data: { nome: d.nome, apelido: d.apelido }, gotrue_meta_security: {} } });
       }).then(function (j) {
