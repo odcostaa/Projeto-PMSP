@@ -46,8 +46,8 @@
     var h = { headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access_token } };
     return Promise.all([
       fetch(URL + '/rest/v1/profiles?select=nome,apelido,foto,suspenso&id=eq.' + encodeURIComponent(u.id), h).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }),
-      fetch(URL + '/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(u.id), h).then(function (r) { if (r.ok) return r.json(); return r.text().then(function (t) { b.admErro = r.status + ' ' + t.slice(0, 140); return []; }); }).catch(function () { b.admErro = 'sem conexão'; return []; })
-    ]).then(function (x) { var p = x[0] && x[0][0]; if (p) { b.nome = p.nome || b.nome; b.apelido = p.apelido || b.apelido; b.foto = p.foto || b.foto; b.suspenso = !!p.suspenso; } b.admin = !!(x[1] && x[1].length); return b; });
+      fetch(URL + '/rest/v1/admins?select=user_id,dono&user_id=eq.' + encodeURIComponent(u.id), h).then(function (r) { if (r.ok) return r.json(); return r.text().then(function (t) { b.admErro = r.status + ' ' + t.slice(0, 140); return []; }); }).catch(function () { b.admErro = 'sem conexão'; return []; })
+    ]).then(function (x) { var p = x[0] && x[0][0]; if (p) { b.nome = p.nome || b.nome; b.apelido = p.apelido || b.apelido; b.foto = p.foto || b.foto; b.suspenso = !!p.suspenso; } b.admin = !!(x[1] && x[1].length); b.dono = !!(x[1] && x[1][0] && x[1][0].dono); return b; });
   }
   function aplica(s) {
     gravaSess(s); clearTimeout(timer);

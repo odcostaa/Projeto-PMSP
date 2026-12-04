@@ -27,3 +27,4 @@
 :root[data-theme="dark"] .ad-erro{color:#ff8f8f}:root[data-theme="dark"] .ad-msg{color:#58d68d}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ad-erro{color:#ff8f8f}:root:not([data-theme="light"]) .ad-msg{color:#58d68d}}
 .ad-fig{max-width:460px}.ad-corpo .ad-fig{margin-top:14px}
+#adm .ad-warn{background:rgba(224,138,0,.15);color:#b86e00}.ad-acoes{white-space:nowrap}.ad-acoes .btn{margin:2px 4px 2px 0}.ad-perigo{color:#d33;border-color:#d33}

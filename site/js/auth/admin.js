@@ -6,7 +6,7 @@
   var E = w.Eleva, A = E && E.auth; if (!A || E.adminCarregado) return; E.adminCarregado = true;
   var $ = function (id) { return d.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var st = { sub: 'geral', stats: null, uso: null, ia: null, lim: null, usuarios: null, total: 0, pag: 0, busca: '', msg: '', busy: false, erro: '' };
+  var st = { filtro: 'todas', log: null, sub: 'geral', stats: null, uso: null, ia: null, lim: null, usuarios: null, total: 0, pag: 0, busca: '', msg: '', busy: false, erro: '' };
   var PAG = 25;
 
   function ln() { if (!$('adm-css')) { var l = d.createElement('link'); l.id = 'adm-css'; l.rel = 'stylesheet'; l.href = 'css/admin.css'; d.head.appendChild(l); } }
@@ -17,6 +17,7 @@
     var sec = d.createElement('section'); sec.id = 'v-a'; sec.hidden = true; sec.innerHTML = '<div class="box" id="adm"></div>';
     $('v-c').parentNode.insertBefore(sec, $('v-c').nextSibling);
     b.onclick = function () { E.bridge.aba('a'); abriu(); };
+    $('adm').addEventListener('change', function (e) { if (e.target.id === 'adm-fil') { st.filtro = e.target.value; st.pag = 0; st.usuarios = null; render(); carregaUsuarios(); } });
     $('adm').addEventListener('click', clique); $('adm').addEventListener('submit', function (e) { e.preventDefault(); var f = e.target.closest('form[data-f]'); if (f) enviar(f); });
   }
   function desmontar() { ['tab-a', 'v-a'].forEach(function (i) { var e = $(i); if (e) e.remove(); }); if (E.bridge && E.bridge.abaAtual && E.bridge.abaAtual() === 'a') E.bridge.aba('q'); }
@@ -33,7 +34,7 @@
       .then(function (r) { st.stats = r[0]; st.uso = r[1]; st.ia = r[2]; render(); }).catch(function (e) { st.erro = msgErro(e); render(); });
   }
   function carregaUsuarios() {
-    A.rpc('admin_listar_usuarios', { p_busca: st.busca, p_limite: PAG, p_offset: st.pag * PAG }).then(function (l) { st.usuarios = l || []; st.total = l && l[0] ? Number(l[0].total) : 0; st.erro = ''; render(); })
+    A.rpc('admin_listar_usuarios', { p_busca: st.busca, p_filtro: st.filtro, p_limite: PAG, p_offset: st.pag * PAG }).then(function (l) { st.usuarios = l || []; st.total = l && l[0] ? Number(l[0].total) : 0; st.erro = ''; render(); })
       .catch(function (e) { st.erro = msgErro(e); render(); });
   }
   function carregaIA() {
@@ -41,7 +42,8 @@
     Promise.all([fetch('/.netlify/functions/config-ia').then(function (r) { return r.json(); }), fn({ acao: 'limite_get' }), fn({ acao: 'uso' })])
       .then(function (r) { st.ia = r[0]; st.lim = r[1].limite; st.uso = r[2]; render(); }).catch(function (e) { st.erro = msgErro(e); render(); });
   }
-  function abriu() { if (st.sub === 'geral') carregaGeral(); else if (st.sub === 'contas') carregaUsuarios(); else carregaIA(); }
+  function carregaLog() { A.rest('GET', 'admin_log?select=em,admin_email,acao,alvo_email,detalhe&order=em.desc&limit=50').then(function (l) { st.log = l || []; st.erro = ''; render(); }).catch(function (e) { st.erro = msgErro(e); render(); }); }
+  function abriu() { if (st.sub === 'geral') carregaGeral(); else if (st.sub === 'contas') carregaUsuarios(); else if (st.sub === 'log') carregaLog(); else carregaIA(); }
 
   /* ---------- gráficos simples (SVG) ---------- */
   function ultimosDias(n, lista, chave) {
@@ -69,13 +71,27 @@
       (!s.respostas ? '<p class="muted">Respostas, acertos e simulados aparecem aqui quando o histórico do aluno for sincronizado com a conta (próxima etapa). Contas e uso da IA já são reais.</p>' : '') +
       '<p class="muted">O contador de IA é aproximado (agrupado a cada ~15 s).</p>';
   }
+  function acoesConta(u) {
+    var eu = (A.usuario() || {}).id === u.id, h = '';
+    if (eu || u.dono) return '<span class="muted">—</span>';
+    if (st.souDono && u.verificado && !u.suspenso) h += '<button class="btn sec sm" data-adm="' + esc(u.id) + '" data-val="' + (!u.admin) + '">' + (u.admin ? 'Remover admin' : 'Tornar admin') + '</button> ';
+    if (!u.admin) h += '<button class="btn sec sm" data-susp="' + esc(u.id) + '" data-val="' + (!u.suspenso) + '">' + (u.suspenso ? 'Reativar' : 'Suspender') + '</button> ';
+    if (!u.admin && u.suspenso) h += '<button class="btn sec sm ad-perigo" data-del="' + esc(u.id) + '" data-ap="' + esc(u.apelido) + '">Excluir</button>';
+    return h;
+  }
+  var FILTROS = [['todas', 'Todas as contas'], ['verificadas', 'E-mail verificado'], ['nao_verificadas', 'E-mail não verificado'], ['suspensas', 'Suspensas'], ['admins', 'Administradores']];
+  function vLog() {
+    var l = st.log; if (!l) return '<p class="muted"><span class="spin"></span>Carregando…</p>';
+    var nome = { conceder_admin: 'Concedeu admin', remover_admin: 'Removeu admin', suspender: 'Suspendeu', reativar: 'Reativou', excluir_conta: 'Excluiu conta' };
+    return '<p class="muted">Últimas 50 ações de administradores. Esse registro não pode ser alterado pelo site.</p><div class="ad-tabela"><table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Conta</th></tr></thead><tbody>' + (l.length ? l.map(function (x) { return '<tr><td>' + dt(x.em) + '</td><td>' + esc(x.admin_email) + '</td><td>' + esc(nome[x.acao] || x.acao) + '</td><td>' + esc(x.alvo_email) + '</td></tr>'; }).join('') : '<tr><td colspan="4" class="muted">Nenhuma ação registrada ainda.</td></tr>') + '</tbody></table></div>';
+  }
   function vContas() {
     var l = st.usuarios, pgs = Math.max(1, Math.ceil(st.total / PAG));
     var tb = !l ? '<tr><td colspan="7" class="muted"><span class="spin"></span>Carregando…</td></tr>' : !l.length ? '<tr><td colspan="7" class="muted">Nenhuma conta encontrada.</td></tr>' : l.map(function (u) {
-      return '<tr><td><b>' + esc(u.apelido) + '</b>' + (u.admin ? ' <span class="ad-tag">admin</span>' : '') + (u.suspenso ? ' <span class="ad-tag ad-bad">suspensa</span>' : '') + '<br><small class="muted">' + esc(u.nome) + '</small></td><td>' + esc(u.email) + '</td><td>' + dt(u.criado_em) + '</td><td>' + dt(u.ultimo_acesso) + '</td><td>' + u.respostas + '</td>' +
-        '<td>' + (u.admin ? '' : '<button class="btn sec sm" data-susp="' + esc(u.id) + '" data-val="' + (!u.suspenso) + '">' + (u.suspenso ? 'Reativar' : 'Suspender') + '</button>') + '</td></tr>';
+      return '<tr><td><b>' + esc(u.apelido) + '</b>' + (u.dono ? ' <span class="ad-tag">dono</span>' : u.admin ? ' <span class="ad-tag">admin</span>' : '') + (u.verificado ? '' : ' <span class="ad-tag ad-warn">e-mail não confirmado</span>') + (u.suspenso ? ' <span class="ad-tag ad-bad">suspensa</span>' : '') + '<br><small class="muted">' + esc(u.nome) + '</small></td><td>' + esc(u.email) + '</td><td>' + dt(u.criado_em) + '</td><td>' + dt(u.ultimo_acesso) + '</td><td>' + u.respostas + '</td>' +
+        '<td class="ad-acoes">' + acoesConta(u) + '</td></tr>';
     }).join('');
-    return '<form class="acoes ad-busca" data-f="busca"><input id="adm-q" type="search" placeholder="Buscar por apelido, nome ou e-mail" value="' + esc(st.busca) + '"><button class="btn" type="submit">Buscar</button></form>' +
+    return '<form class="acoes ad-busca" data-f="busca"><select id="adm-fil" class="sel" style="width:auto;min-width:200px" aria-label="Filtrar contas">' + FILTROS.map(function (f) { return '<option value="' + f[0] + '"' + (st.filtro === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select><input id="adm-q" type="search" placeholder="Buscar por apelido, nome ou e-mail" value="' + esc(st.busca) + '"><button class="btn" type="submit">Buscar</button></form>' +
       '<div class="ad-tabela"><table><thead><tr><th>Conta</th><th>E-mail</th><th>Cadastro</th><th>Último acesso</th><th>Respostas</th><th></th></tr></thead><tbody>' + tb + '</tbody></table></div>' +
       '<div class="ad-pag"><button class="btn sec sm" data-pag="-1"' + (st.pag <= 0 ? ' disabled' : '') + '>← Anterior</button><span class="muted">Página ' + (st.pag + 1) + ' de ' + pgs + ' · ' + st.total + ' contas</span><button class="btn sec sm" data-pag="1"' + (st.pag + 1 >= pgs ? ' disabled' : '') + '>Próxima →</button></div>';
   }
@@ -91,11 +107,11 @@
   }
   function render() {
     var el = $('adm'); if (!el) return;
-    var sub = [['geral', 'Visão geral'], ['contas', 'Contas'], ['ia', 'IA e chave']];
+    var sub = [['geral', 'Visão geral'], ['contas', 'Contas'], ['ia', 'IA e chave'], ['log', 'Registro']];
     el.innerHTML = '<div class="ad-top"><b>Painel Admin</b><span class="ad-tag">visível só para administradores</span></div>' +
       '<div class="ad-sub" role="tablist">' + sub.map(function (t) { return '<button role="tab" data-sub="' + t[0] + '" aria-selected="' + (st.sub === t[0]) + '">' + t[1] + '</button>'; }).join('') + '<button class="ad-ref" data-ref="1" title="Atualizar">↻ Atualizar</button></div>' +
       (st.erro ? '<p class="ad-erro" role="alert">' + esc(st.erro) + '</p>' : '') + (st.msg ? '<p class="ad-msg" role="status">' + esc(st.msg) + '</p>' : '') +
-      '<div class="ad-corpo">' + (st.sub === 'geral' ? vGeral() : st.sub === 'contas' ? vContas() : vIA()) + '</div>';
+      '<div class="ad-corpo">' + (st.sub === 'geral' ? vGeral() : st.sub === 'contas' ? vContas() : st.sub === 'log' ? vLog() : vIA()) + '</div>';
   }
 
   /* ---------- ações ---------- */
@@ -105,6 +121,15 @@
     if (e.target.closest('[data-ref]')) { st.msg = ''; return abriu(); }
     if ((el = e.target.closest('[data-pag]'))) { st.pag = Math.max(0, st.pag + Number(el.dataset.pag)); st.usuarios = null; render(); return carregaUsuarios(); }
     if ((el = e.target.closest('[data-eye]'))) { var i = $('adm-key'); i.type = i.type === 'password' ? 'text' : 'password'; el.setAttribute('aria-pressed', String(i.type === 'text')); return; }
+    if ((el = e.target.closest('[data-adm]'))) {
+      var dar = el.dataset.val === 'true'; if (!w.confirm(dar ? 'Dar acesso de ADMINISTRADOR a esta conta? Ela poderá ver contas, suspender alunos e excluir contas suspensas.' : 'Remover o acesso de administrador desta conta?')) return;
+      el.disabled = true; return A.rpc('admin_definir_admin', { p_user: el.dataset.adm, p_admin: dar }).then(function () { st.msg = dar ? 'Administrador adicionado.' : 'Administrador removido.'; carregaUsuarios(); }).catch(function (x) { st.erro = msgErro(x); render(); });
+    }
+    if ((el = e.target.closest('[data-del]'))) {
+      var ap = el.dataset.ap, dig = w.prompt('Excluir a conta "' + ap + '" apaga login, respostas, anotações e simulados e NÃO pode ser desfeito.\nPara confirmar, digite o apelido da conta:'); if (dig === null) return;
+      if (dig.trim() !== ap) { st.erro = 'Apelido não confere. Nada foi excluído.'; return render(); }
+      el.disabled = true; return A.rpc('admin_excluir_conta', { p_user: el.dataset.del }).then(function () { st.msg = 'Conta excluída.'; st.erro = ''; carregaUsuarios(); }).catch(function (x) { st.erro = msgErro(x); render(); });
+    }
     if ((el = e.target.closest('[data-susp]'))) {
       var sus = el.dataset.val === 'true'; if (sus && !w.confirm('Suspender esta conta? Ela perderá o acesso até ser reativada.')) return;
       el.disabled = true; return A.rpc('admin_suspender', { p_user: el.dataset.susp, p_suspenso: sus }).then(function () { st.msg = sus ? 'Conta suspensa.' : 'Conta reativada.'; carregaUsuarios(); }).catch(function (x) { st.erro = msgErro(x); render(); });
@@ -117,7 +142,7 @@
   }
   function enviar(f) {
     var k = f.dataset.f;
-    if (k === 'busca') { st.busca = ($('adm-q').value || '').trim(); st.pag = 0; st.usuarios = null; render(); return carregaUsuarios(); }
+    if (k === 'busca') { st.filtro = $('adm-fil').value; st.busca = ($('adm-q').value || '').trim(); st.pag = 0; st.usuarios = null; render(); return carregaUsuarios(); }
     if (k === 'chave') {
       var v = ($('adm-key').value || '').trim(); if (!v) { st.erro = 'Cole a chave do Gemini.'; return render(); }
       st.busy = true; st.msg = 'Salvando…'; st.erro = ''; render();
@@ -128,5 +153,5 @@
     }
   }
 
-  A.onChange(function (u) { if (A.ehAdmin()) montar(); else desmontar(); });
+  A.onChange(function (u) { st.souDono = !!(u && u.dono); if (A.ehAdmin()) montar(); else desmontar(); });
 })(window, document);
