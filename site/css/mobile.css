@@ -1,0 +1,72 @@
+/* Eleva PMSP — interface para celular (<= 720px). Mesmo visual do web; navegação por barra inferior, como nos apps (Instagram, Gran Questões). */
+#bnav,.m-fbtn{display:none}
+html{-webkit-text-size-adjust:100%}
+a,button,select,summary,label,[role=tab],[data-let]{-webkit-tap-highlight-color:transparent}
+
+@media (max-width:720px){
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  input,select,textarea,.fld,.sel{font-size:16px!important}  /* evita o zoom automático do iPhone */
+
+  /* topo enxuto: marca + conta */
+  .nav .in{flex-wrap:nowrap;gap:10px}
+  .nav .lk{display:none}
+  .brand{font-size:18px;padding:11px 0;white-space:nowrap}
+  #nav-user{padding:6px 0;flex:none}
+  #nav-user .af-btn.sm{padding:7px 12px;font-size:13px}
+  .hero{padding-block:14px 16px}
+  .hero h1,.hero .tit{font-size:17px!important;line-height:1.25;margin:0}
+  .hero .crumb{display:none}
+
+  /* barra de navegação inferior */
+  #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--nav);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+  body.auth-tela #bnav{display:none}
+  #bnav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:6px 2px;color:var(--muted);font:600 11px/1.2 var(--font,inherit);cursor:pointer;border-radius:10px}
+  #bnav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  #bnav button[aria-selected="true"]{color:var(--blue)}
+  #bnav button[aria-selected="true"] svg{transform:translateY(-1px)}
+  #bnav button:active{background:var(--field,var(--line))}
+  .eleva-anon #bn-c{display:none}
+
+  /* filtros recolhíveis */
+  .m-fbtn{display:flex;align-items:center;justify-content:space-between;width:100%;margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 14px var(--font,inherit);cursor:pointer}
+  .m-fbtn::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin:-4px 2px 0 0}
+  .m-fbtn[aria-expanded="true"]::after{transform:rotate(-135deg);margin-top:4px}
+  .m-fbtn .n{background:var(--blue);color:#fff;border-radius:999px;font-size:11px;padding:1px 8px;margin-left:8px}
+  #filt-wrap{display:none}#filt-wrap.aberto{display:block}
+
+  /* busca por IA numa linha */
+  .sem-row{display:flex!important;gap:8px;flex-wrap:wrap}
+  .sem-row .fld{flex:1 1 100%}
+  .sem-row .btn{flex:1}
+
+  /* questões: leitura confortável e toques maiores */
+  .base,.enun{text-align:left!important;hyphens:auto}
+  .bar{flex-wrap:wrap;gap:8px}
+  .qf{gap:10px}
+  [data-let],.alt{min-height:44px}
+  .btn,.chip,.acoes .btn{min-height:40px}
+  .pag{gap:8px}
+
+  /* tabelas e painéis */
+  #v-s table,#v-d table{display:block;overflow-x:auto;white-space:nowrap}
+  .ad-sub{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.ad-sub::-webkit-scrollbar{display:none}
+  .ad-sub button{white-space:nowrap}
+  #adm{padding:14px}
+  .ad-grid{grid-template-columns:repeat(2,1fr)}
+  .ad-acoes{white-space:normal}
+
+  /* card de login vira "folha" que sobe de baixo */
+  #eleva-gate,#eleva-doc{place-items:end center;padding:0}
+  #eleva-gate .gt-card,#eleva-doc .gt-card{max-width:none;border-radius:18px 18px 0 0;max-height:92vh;padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px))}
+  #eleva-gate:not([hidden]) .gt-card{animation:m-sobe .28s cubic-bezier(.2,.8,.2,1) both}
+  #eleva-toast{bottom:calc(84px + env(safe-area-inset-bottom,0px));max-width:90vw;text-align:center}
+}
+@media (max-width:480px){
+  .ld-cta .af-btn.lg{width:100%}
+  .ld-nums{gap:22px}
+  .ld-top .ld-in{height:56px}
+  .au-card{padding:20px 16px}
+  .fgrid{gap:8px}
+}
+@keyframes m-sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#eleva-gate .gt-card{animation:none!important}}
